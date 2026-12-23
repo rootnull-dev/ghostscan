@@ -2,34 +2,86 @@
   <img src="./assets/readme/hero.webp" width="100%" alt="GhostScan. See what others miss: know what is inside a project before Claude installs it. Illustration of a magnifying glass revealing a small green ghost hidden among files.">
 </p>
 
-GhostScan is a free Claude Code plugin that reviews software **before** Claude installs it. It reads
-the files on your computer, tells you in plain English what it noticed, and never runs any of it.
+<div align="center">
 
-No website, no account, no extra AI cost for the scan.
+# GhostScan
+
+### A free Claude Code plugin that checks software before it gets installed.
+
+<a href="#quick-start"><img src="./assets/readme/badge-start.svg" height="32" alt="Start: install"></a>
+<a href="THREAT_MODEL.md"><img src="./assets/readme/badge-threat-model.svg" height="32" alt="Read the threat model"></a>
+<a href="SECURITY.md"><img src="./assets/readme/badge-report.svg" height="32" alt="Security: report a problem"></a>
+
+<a href="CHANGELOG.md"><img src="./assets/readme/badge-version.svg" height="22" alt="Version 0.1.0 beta"></a>
+<a href="LICENSE"><img src="./assets/readme/badge-license.svg" height="22" alt="License: Apache 2.0"></a>
+<img src="./assets/readme/badge-claude.svg" height="22" alt="Claude Code 2.1.271 or newer">
+<img src="./assets/readme/badge-python.svg" height="22" alt="Python 3.9 or newer">
+<a href="#privacy"><img src="./assets/readme/badge-telemetry.svg" height="22" alt="Telemetry: none"></a>
+
+</div>
 
 <p align="center">
-  <img src="./docs/images/risky.svg" width="620" alt="A GhostScan report with the verdict HIGH RISK. It lists a script that is downloaded and run during install, and hidden instructions in CLAUDE.md.">
-  <br><sub>Real output from <code>python3 examples/demo.py risky</code>, a harmless folder made for the demo.</sub>
+  <img src="./assets/readme/demo.gif" width="100%" alt="Animated demo. Claude is about to run npm install in a folder called cool-tool. GhostScan reads package.json first and finds a line that downloads a script and runs it. It shows HIGH RISK and Claude Code asks whether to proceed. The answer is No, and nothing is installed.">
+  <br><sub>Re-created for this page with a harmless, made-up folder. GhostScan's report is word for word.</sub>
 </p>
 
-## Install
+> [!NOTE]
+> Version 0.1.0 is a beta, tested on a Mac with Apple silicon. Linux and Windows are untested.
 
-You need Claude Code 2.1.271 or newer and Python 3.9 or newer. From the folder that contains this
-README:
+---
+
+## Overview
+
+When Claude clones a project or is about to install one, GhostScan reads the files on your computer
+and tells you in plain English what it noticed. You find out **before** anything runs.
+
+**Key features**
+
+- **Automatic**: reviews a folder when Claude clones it or is about to install from it
+- **Read-only**: nothing inside the folder is ever run
+- **Private**: no website, no account, no telemetry
+- **No extra AI cost**: the scan itself makes no AI calls
+- **Honest**: it says what it could not check, and never calls anything "safe"
+- **You decide**: it can ask or block, but never approves anything for you
+
+## When to use it
+
+- **A repository someone sent you**: see what runs during install before it runs
+- **A new skill, plugin or MCP server**: look for hidden instructions and broad permissions
+- **A downloaded AI model**: look for code hidden inside the model file
+- **Your own project**: check what others would see before you share it
+
+## Quick start
+
+You need Claude Code 2.1.271 or newer and Python 3.9 or newer.
+
+```bash
+# Add GhostScan and install it
+claude plugin marketplace add rootnull-dev/ghostscan
+claude plugin install ghostscan@ghostscan
+```
+
+Then start a new Claude Code session and type:
 
 ```
+/ghostscan:status
+```
+
+From now on you mostly do nothing. To review a folder yourself, type `/ghostscan folder-name`.
+
+<details>
+<summary><b>Install from a downloaded copy instead</b></summary>
+
+From the folder that contains this README:
+
+```bash
 claude plugin marketplace add ./
 claude plugin install ghostscan@ghostscan
 ```
 
-Start a new Claude Code session and type `/ghostscan:status` to check that it works.
+</details>
 
-> [!NOTE]
-> Version 0.1.0 is a local beta, tested on a Mac with Apple silicon. Linux and Windows are untested.
-
-## Use
-
-Mostly, you do nothing.
+## How it works
 
 <p align="center">
   <img src="./assets/readme/how-it-works.svg" width="100%" alt="How it works: 1. Claude clones a project. 2. GhostScan reads the files. 3. You get a verdict in your chat. 4. You decide; if something is risky or unclear, you are asked first.">
@@ -51,7 +103,14 @@ You can also ask, or type a command:
 Typed commands use no AI tokens. Claude Code prints "operation blocked by hook" above the answer.
 That is normal: it means Claude did not need to be asked.
 
-## The four verdicts
+## What a report looks like
+
+<p align="center">
+  <img src="./assets/readme/terminal.svg" width="100%" alt="A GhostScan report in a terminal window with the verdict HIGH RISK. It lists a script that is downloaded and run during install, and hidden instructions in CLAUDE.md.">
+  <br><sub>Real output from <code>python3 examples/demo.py risky</code>, a harmless folder made for the demo.</sub>
+</p>
+
+### The four verdicts
 
 | Verdict | What it means |
 | --- | --- |
