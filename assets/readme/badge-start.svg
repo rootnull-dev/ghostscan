@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="158" height="32" viewBox="0 0 158 32" role="img" aria-labelledby="title">
-<title id="title">Start: Install</title>
-<clipPath id="c"><rect width="158" height="32" rx="5"/></clipPath>
-<g clip-path="url(#c)"><rect width="70" height="32" fill="#30363D"/><rect x="70" width="88" height="32" fill="#B6FF50"/></g>
-<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" font-weight="700"><text x="13" y="20.3" textLength="44" fill="#FFFFFF">START</text><text x="83" y="20.3" textLength="62" fill="#0B0D0F">INSTALL</text></g>
-</svg>

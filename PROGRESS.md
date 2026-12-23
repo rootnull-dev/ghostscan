@@ -52,6 +52,8 @@ Milestone: 0.1.0 local beta. Updated 2026-12-23.
   moment. The likely cost there is one repeated question.
 
 ## Next
+- Guard: copying or moving an unreviewed skill folder into place (`cp`, `mv` into a skills folder) is not
+  reviewed, and `npx skills add ./folder` is treated as a remote source. Found 2026-12-23.
 - Try it on Linux and Windows.
 - A square icon for the plugin directory (optional; the logo itself stays as it is).
 

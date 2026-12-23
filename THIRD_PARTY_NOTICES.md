@@ -1,6 +1,6 @@
 # Third-party notices
 
-GhostScan contains no third-party code. It can start the scanners below **if you installed them
+The GhostScan plugin contains no third-party code. It can start the scanners below **if you installed them
 yourself**, and it reads their results. They are separate programs under their own licenses.
 None of these projects or companies endorses GhostScan.
 
@@ -21,3 +21,14 @@ the [OpenSSF malicious-packages](https://github.com/ossf/malicious-packages) pro
 
 Development of this repository used role definitions from [ruflo](https://github.com/ruvnet/ruflo)
 (MIT). No ruflo code is included.
+
+## Icons on the README page
+
+The icons in `assets/readme/icons/` are not part of the plugin. App logos belong to their owners.
+
+| Icons | Source | License |
+| --- | --- | --- |
+| Claude, ChatGPT, Codex, Antigravity, Cursor, GitHub Copilot | [gilbarbara/logos](https://github.com/gilbarbara/logos) | CC0-1.0 |
+| GitHub mark in the demo | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0-1.0 |
+| Gemini | [Devicon](https://github.com/devicons/devicon) | MIT, text in [LICENSES.txt](assets/readme/icons/LICENSES.txt) |
+| `check-*` | [Lucide](https://github.com/lucide-icons/lucide) | ISC, text in [LICENSES.txt](assets/readme/icons/LICENSES.txt) |

@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="195" height="32" viewBox="0 0 195 32" role="img" aria-labelledby="title">
-<title id="title">Read: Threat model</title>
-<clipPath id="c"><rect width="195" height="32" rx="5"/></clipPath>
-<g clip-path="url(#c)"><rect width="62" height="32" fill="#30363D"/><rect x="62" width="133" height="32" fill="#57606A"/></g>
-<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" font-weight="700"><text x="13" y="20.3" textLength="36" fill="#FFFFFF">READ</text><text x="75" y="20.3" textLength="107" fill="#FFFFFF">THREAT MODEL</text></g>
-</svg>
