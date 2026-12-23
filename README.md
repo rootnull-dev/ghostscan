@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/readme/hero.webp" width="100%" alt="GhostScan. See what others miss: look inside a skill before your AI installs it. Illustration of a magnifying glass revealing a small green ghost hidden among files.">
+  <img src="./assets/readme/hero.webp" width="100%" alt="GhostScan. See what others miss. Scan GitHub repos and AI skills before you install them. Illustration of a green ghost and a scan line passing over a folder labeled GitHub repo and a file labeled SKILL.md.">
 </p>
 
 # GhostScan
