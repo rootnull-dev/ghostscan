@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="320" viewBox="0 0 1900 320" role="img" aria-labelledby="title desc">
+<title id="title">GhostScan</title>
+<desc id="desc">White geometric GHOST lettering with magnifying glass replacing the O, followed by acid green SCAN on black.</desc>
+<defs>
+  <linearGradient id="reflection" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffffff" stop-opacity="0.65"/>
+    <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+</defs>
+<rect width="1900" height="320" fill="#000000"/>
+<g transform="translate(87 52)" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="butt" stroke-linejoin="miter">
+  <path d="M150 30H78 A78 78 0 0 0 78 186H150V106H106"/>
+  <path d="M190 30V186 M339 30V186 M190 108H339"/>
+  <circle cx="463" cy="108" r="78"/>
+  <path d="M519 164L567 212" stroke-width="14" stroke-linecap="round"/>
+  <path d="M400 114 A65 65 0 0 1 463 43 Q429 59 414 102 Q405 121 400 114Z" fill="url(#reflection)" stroke="none"/>
+  <circle cx="463" cy="108" r="10" fill="#B6FF50" stroke="none"/>
+  <path d="M733 30H626 A39 39 0 0 0 626 108H694 A39 39 0 0 1 694 186H587"/>
+  <path d="M771 30H927 M849 30V186"/>
+  <g stroke="#B6FF50">
+    <path d="M1110 30H1003 A39 39 0 0 0 1003 108H1071 A39 39 0 0 1 1071 186H964"/>
+    <path d="M1300 30H1228 A78 78 0 0 0 1228 186H1300"/>
+    <path d="M1336 186L1431 30L1526 186"/>
+    <path d="M1564 186V108 A78 78 0 0 1 1720 108V186"/>
+  </g>
+</g>
+</svg>

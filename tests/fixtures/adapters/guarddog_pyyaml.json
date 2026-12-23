@@ -1,0 +1,84 @@
+{
+ "package": "/work",
+ "results": {
+  "capability-filesystem-read": [
+   {
+    "location": "reader.py:178",
+    "code": ".read(",
+    "match": ".read(",
+    "message": "Detects filesystem read capabilities"
+   }
+  ]
+ },
+ "errors": {},
+ "issues": 11,
+ "risk_score": {
+  "score": 8.8,
+  "label": "high_risk",
+  "findings_count": 5,
+  "score_breakdown": {
+   "severity_component": 0.3,
+   "chain_component": 0.08,
+   "specificity_component": 0.3,
+   "sophistication_component": 0.2,
+   "num_stages": 1,
+   "has_source_code_risks": true,
+   "max_severity": 3,
+   "dominant_specificity": "high",
+   "dominant_sophistication": "high"
+  }
+ },
+ "risks": [
+  {
+   "name": "risk.runtime.obfuscation",
+   "category": "runtime",
+   "severity": "high",
+   "mitre_tactics": [
+    "defense-evasion"
+   ],
+   "threat_identifies": "threat.runtime.obfuscation",
+   "threat_rule": "threat-runtime-dynamic-loader",
+   "threat_description": "Detects dynamic code loading: downloading and importing/executing code at runtime",
+   "threat_location": "constructor.py:554",
+   "threat_code": "__import__(",
+   "threat_match": "__import__(",
+   "capability_identifies": null,
+   "capability_rule": null,
+   "file_path": "constructor.py"
+  },
+  {
+   "name": "risk.runtime.obfuscation",
+   "category": "runtime",
+   "severity": "high",
+   "mitre_tactics": [
+    "defense-evasion"
+   ],
+   "threat_identifies": "threat.runtime.obfuscation",
+   "threat_rule": "threat-runtime-dynamic-loader",
+   "threat_description": "Detects dynamic code loading: downloading and importing/executing code at runtime",
+   "threat_location": "constructor.py:574",
+   "threat_code": "__import__(",
+   "threat_match": "__import__(",
+   "capability_identifies": null,
+   "capability_rule": null,
+   "file_path": "constructor.py"
+  },
+  {
+   "name": "risk.runtime.obfuscation",
+   "category": "runtime",
+   "severity": "high",
+   "mitre_tactics": [
+    "defense-evasion"
+   ],
+   "threat_identifies": "threat.runtime.obfuscation",
+   "threat_rule": "threat-runtime-dynamic-loader",
+   "threat_description": "Detects dynamic code loading: downloading and importing/executing code at runtime",
+   "threat_location": "constructor.py:586",
+   "threat_code": "getattr(module,",
+   "threat_match": "getattr(module,",
+   "capability_identifies": null,
+   "capability_rule": null,
+   "file_path": "constructor.py"
+  }
+ ]
+}

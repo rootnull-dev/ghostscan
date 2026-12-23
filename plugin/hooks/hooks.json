@@ -1,0 +1,74 @@
+{
+  "description": "GhostGuard: reviews a folder after Claude clones it and before Claude installs from it. Runs locally and never approves anything on your behalf.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ghostscan.py",
+              "hook"
+            ],
+            "timeout": 75
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ghostscan.py",
+              "hook"
+            ],
+            "timeout": 75
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ghostscan.py",
+              "hook"
+            ],
+            "timeout": 75
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "^ghostscan(:|$)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ghostscan.py",
+              "hook"
+            ],
+            "timeout": 150,
+            "statusMessage": "GhostScan is reviewing"
+          }
+        ]
+      }
+    ]
+  }
+}

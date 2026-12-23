@@ -1,0 +1,74 @@
+{
+ "summary": {
+  "total_issues_by_severity": {
+   "LOW": 0,
+   "MEDIUM": 0,
+   "HIGH": 1,
+   "CRITICAL": 4
+  },
+  "total_issues": 5,
+  "input_path": "/work",
+  "absolute_path": "/work",
+  "modelscan_version": "0.8.8",
+  "timestamp": "2026-12-23T11:45:32.425527",
+  "scanned": {
+   "total_scanned": 5,
+   "scanned_files": [
+    "link.pkl",
+    "weights.pt:archive/data.pkl",
+    "other.pkl",
+    "net.pkl",
+    "getattr.pkl"
+   ]
+  }
+ },
+ "issues": [
+  {
+   "description": "Use of unsafe operator 'system' from module 'posix'",
+   "operator": "system",
+   "module": "posix",
+   "source": "link.pkl",
+   "scanner": "modelscan.scanners.PickleUnsafeOpScan",
+   "severity": "CRITICAL"
+  },
+  {
+   "description": "Use of unsafe operator 'system' from module 'posix'",
+   "operator": "system",
+   "module": "posix",
+   "source": "weights.pt:archive/data.pkl",
+   "scanner": "modelscan.scanners.PickleUnsafeOpScan",
+   "severity": "CRITICAL"
+  },
+  {
+   "description": "Use of unsafe operator 'open' from module 'webbrowser'",
+   "operator": "open",
+   "module": "webbrowser",
+   "source": "net.pkl",
+   "scanner": "modelscan.scanners.PickleUnsafeOpScan",
+   "severity": "HIGH"
+  },
+  {
+   "description": "Use of unsafe operator 'path' from module 'os'",
+   "operator": "path",
+   "module": "os",
+   "source": "getattr.pkl",
+   "scanner": "modelscan.scanners.PickleUnsafeOpScan",
+   "severity": "CRITICAL"
+  },
+  {
+   "description": "Use of unsafe operator 'getattr' from module '__builtin__'",
+   "operator": "getattr",
+   "module": "__builtin__",
+   "source": "getattr.pkl",
+   "scanner": "modelscan.scanners.PickleUnsafeOpScan",
+   "severity": "CRITICAL"
+  }
+ ],
+ "errors": [
+  {
+   "category": "PICKLE_GENOPS",
+   "description": "Parsing error: no newline found when trying to read stringnl",
+   "source": "broken.pkl"
+  }
+ ]
+}

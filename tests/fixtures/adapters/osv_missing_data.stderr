@@ -1,0 +1,8 @@
+Scanning dir /work
+Starting filesystem walk for root: /
+Scanned /work/package-lock.json file and found 2 packages
+Scanned /work/Gemfile.lock file and found 2 packages
+End status: 1 dirs visited, 3 inodes visited, 2 Extract calls, 463.292µs elapsed, 463µs wall time
+could not load db for npm ecosystem: unable to fetch OSV database: no offline version of the OSV database is available
+Loaded RubyGems local db from /home/user/.cache/osv-scalibr/RubyGems/all.zip
+Error running vulnmatch/osvlocal enricher: could not load db for npm ecosystem: unable to fetch OSV database: no offline version of the OSV database is available

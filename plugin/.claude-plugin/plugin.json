@@ -1,0 +1,37 @@
+{
+  "name": "ghostscan",
+  "displayName": "GhostScan",
+  "version": "0.1.0",
+  "description": "See what others miss. Reviews software on your computer before Claude installs it: local, read-only, no AI calls.",
+  "author": { "name": "GhostScan contributors" },
+  "license": "Apache-2.0",
+  "keywords": ["security", "supply-chain", "scanner", "mcp", "skills", "privacy"],
+  "userConfig": {
+    "auto_review": {
+      "type": "boolean",
+      "title": "Automatic review",
+      "description": "Review folders when Claude clones a repository or is about to install from one.",
+      "default": true
+    },
+    "response": {
+      "type": "string",
+      "title": "When something is found",
+      "description": "notify: only tell you. ask: ask before going on. strict: also block HIGH RISK installs.",
+      "options": ["notify", "ask", "strict"],
+      "default": "ask"
+    },
+    "mode": {
+      "type": "string",
+      "title": "Mode",
+      "description": "local: results go to you only. smart: Claude also gets a short summary. explain: Claude may explain findings when you ask.",
+      "options": ["local", "smart", "explain"],
+      "default": "smart"
+    },
+    "online_advisories": {
+      "type": "boolean",
+      "title": "Look up known problems online",
+      "description": "Lets OSV-Scanner, if you installed it, send package names and versions to osv.dev. Source code is never sent.",
+      "default": false
+    }
+  }
+}

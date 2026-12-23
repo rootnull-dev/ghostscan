@@ -1,0 +1,12 @@
+{
+  "name": "ghostscan",
+  "description": "GhostScan: local, read-only software review for Claude Code.",
+  "owner": { "name": "GhostScan contributors" },
+  "plugins": [
+    {
+      "name": "ghostscan",
+      "source": "./plugin",
+      "description": "Reviews software on your computer before Claude installs it. Local, read-only, no AI calls."
+    }
+  ]
+}
