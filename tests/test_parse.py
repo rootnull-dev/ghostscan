@@ -5,6 +5,9 @@ import unittest
 
 from ghostscan.shell import parse
 
+# A shared machine can be several times slower than a real one; see .github/workflows/test.yml.
+SLOWDOWN = float(os.environ.get("GHOSTSCAN_TEST_SLOWDOWN", "1"))
+
 _SPEC = importlib.util.spec_from_file_location("ghostscan_entry", os.path.join(
     os.path.dirname(__file__), "..", "plugin", "scripts", "ghostscan.py"))
 ghostscan_entry = importlib.util.module_from_spec(_SPEC)
@@ -259,7 +262,8 @@ class ParseTest(unittest.TestCase):
                 ("if (Test-Path x) { npm install }", {("local", "/work")}),
                 ("Get-ChildItem | Select-Object Name", set())):
             with self.subTest(command=command):
-                self.assertEqual({(a.kind, a.target) for a in parse(command, CWD, ps=True)}, expected)
+                self.assertEqual({(a.kind, a.target) for a in parse(command, CWD, ps=True)},
+                                 {(k, t if k == "piped" else t.replace("/", os.sep)) for k, t in expected})
 
     def places(self, command, ps=False):
         # The fast exit must never skip a command that the parser knows.
@@ -338,7 +342,7 @@ class ParseTest(unittest.TestCase):
                         "for i in " + "a " * 30 + ";do for j in " + "a " * 30 + ";do for k in " + "a " * 30 + ";do x;done;done;done"):
             start = time.monotonic()
             parse(command, CWD)
-            self.assertLess(time.monotonic() - start, 3, command[:12])
+            self.assertLess(time.monotonic() - start, 3 * SLOWDOWN, command[:12])
 
     def test_fast_exit_never_skips_a_command_the_parser_knows(self):
         for command, expected in CASES:

@@ -1443,6 +1443,7 @@ def parse(command: str, cwd: str, ps: bool = False, home: str = "") -> List[Acti
     if len(command) > MAX_COMMAND:
         return [Action(UNCLEAR, "this very long command")]
     state = _State(home or os.path.expanduser("~"), ps)
+    cwd = os.path.normpath(cwd)                 # on Windows it may arrive with forward slashes
     _Run(cwd, state, {}).run(_CONTROL.sub(" ", command.replace("\r\n", "\n")))
     unique: Dict[Tuple[str, str, str], Action] = {}
     for action in state.actions:

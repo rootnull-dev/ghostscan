@@ -112,6 +112,15 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.store.history(), [])
         self.assertFalse(os.path.isdir(os.path.join(self.store.root, "reports")))
 
+    def test_marks_survive_a_console_without_them(self):
+        raw = io.BytesIO()
+        with contextlib.redirect_stdout(io.TextIOWrapper(raw, encoding="cp1252")) as out:
+            main(["demo", "--data-dir", self.store.root])
+            out.flush()
+            text = raw.getvalue().decode("cp1252")
+        for words in ("[+] LOW OBSERVED RISK", "[!] CAUTION", "[x] HIGH RISK", "[?] INCONCLUSIVE"):
+            self.assertIn(words, text)
+
     def test_one_demo_is_a_full_report(self):
         text = self.run_text("demo", "HIGH")
         self.assertIn("VERDICT: HIGH RISK", text)

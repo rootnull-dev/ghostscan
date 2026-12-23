@@ -258,7 +258,8 @@ class IntegrityCheck(Engine):
     @staticmethod
     def _links(tree: Tree, result: m.EngineResult) -> None:
         for rel, target in tree.escaping_symlinks:
-            private = re.search(r"(?:^|/)\.(?:ssh|aws|gnupg|config|npmrc|netrc|kube|docker)(?:/|$)|^/etc/|Keychains", target)
+            private = re.search(r"(?:^|/)\.(?:ssh|aws|gnupg|config|npmrc|netrc|kube|docker)(?:/|$)|^/etc/|Keychains",
+                                target.replace("\\", "/"))
             result.findings.append(m.Finding(
                 "GS-INTEG-003", "A link points outside this folder", "high" if private else "medium", "high", "integrity",
                 "A file here is really a link to a location outside the project.",

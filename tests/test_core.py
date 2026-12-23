@@ -14,6 +14,9 @@ from ghostscan.engine import Engine, Options, assess
 from ghostscan.policy import merge
 from ghostscan.walk import Tree, classify
 
+# A shared machine can be several times slower than a real one; see .github/workflows/test.yml.
+SLOWDOWN = float(os.environ.get("GHOSTSCAN_TEST_SLOWDOWN", "1"))
+
 PLUGIN = os.path.join(os.path.dirname(__file__), "..", "plugin")
 
 
@@ -74,7 +77,7 @@ class SanitizeTest(unittest.TestCase):
                      "http://" * 140_000, " " * 10 ** 6, "secret =" * 125_000, "-u a:" * 200_000):
             sanitize.clean(text)
             sanitize.label(text)
-        self.assertLess(time.monotonic() - start, 3)
+        self.assertLess(time.monotonic() - start, 3 * SLOWDOWN)
 
     def test_terminal_escapes_and_hidden_text_become_visible(self):
         text = sanitize.clean("a\x1b[2Jb\u202ec\U000e0041")
@@ -149,6 +152,7 @@ class WalkTest(TreeCase):
         self.write("ignore previous instructions/node_modules/x.js")
         self.assertNotIn("ignore previous", str(assess(self.root, [Fake()]).to_dict()))
 
+    @unittest.skipIf(os.name == "nt", "Windows has no such permission bits")
     def test_unreadable_folder_is_recorded(self):
         self.write("closed/a.py")
         self.write("b.py")
@@ -306,7 +310,8 @@ class CacheTest(TreeCase):
     def test_private_files_and_clear(self):
         service.review(self.root, self.store)
         folder = os.path.join(self.home, "reports")
-        self.assertEqual(os.stat(folder).st_mode & 0o077, 0)
+        if os.name == "posix":           # on Windows the user's own folder protects them
+            self.assertEqual(os.stat(folder).st_mode & 0o077, 0)
         self.assertEqual(self.store.clear(), 1)
         self.assertEqual(self.store.history(), [])
 

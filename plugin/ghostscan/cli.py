@@ -311,6 +311,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     except KeyboardInterrupt:
         sys.stderr.write("Stopped. Nothing was changed.\n")
         return 130
+    if not _style(sys.stdout).unicode:
+        # Without this a console would print "?" for a mark, and [?] means inconclusive.
+        text = text.replace("[\u2713]", "[+]").replace("[\u00d7]", "[x]")
     print(text)
     # So that a script or a CI job notices.
     return 1 if argv[:1] == ["doctor"] and "STATUS: NEEDS ATTENTION" in text else 0

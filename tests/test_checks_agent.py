@@ -14,6 +14,9 @@ from ghostscan.checks.mcp import McpCheck, command_danger, is_pinned, parse_json
 from ghostscan.engine import Context, Options
 from ghostscan.walk import Tree
 
+# A shared machine can be several times slower than a real one; see .github/workflows/test.yml.
+SLOWDOWN = float(os.environ.get("GHOSTSCAN_TEST_SLOWDOWN", "1"))
+
 # Assembled at run time so that no secret scanner mistakes this file for a leak.
 FAKE_TOKEN = "gh" + "p_" + "a1B2" * 9
 COMMIT = "0123456789abcdef" * 2 + "01234567"
@@ -471,7 +474,7 @@ class Hostile(Case):
                 body = piece * (size // len(piece))
                 start = time.monotonic()
                 self.scan({name: body for name in names})
-                self.assertLess(time.monotonic() - start, 5, (engine.id, piece))
+                self.assertLess(time.monotonic() - start, 5 * SLOWDOWN, (engine.id, piece))
 
     def test_report_is_not_flooded(self):
         self.engine = DependencyCheck

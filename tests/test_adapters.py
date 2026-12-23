@@ -23,6 +23,9 @@ from ghostscan.adapters.skill_scanner import SkillScanner
 from ghostscan.engine import Context, Options, assess
 from ghostscan.walk import Tree
 
+# A shared machine can be several times slower than a real one; see .github/workflows/test.yml.
+SLOWDOWN = float(os.environ.get("GHOSTSCAN_TEST_SLOWDOWN", "1"))
+
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures", "adapters")
 ROOT = "/work"      # where the recorded scans say the project was
 
@@ -317,7 +320,7 @@ class Running(unittest.TestCase):
         start = time.monotonic()
         with self.assertRaisesRegex(base.ToolError, "did not finish"):
             GuardDog().run_tool([path], self.context(), 0.5)
-        self.assertLess(time.monotonic() - start, 3)
+        self.assertLess(time.monotonic() - start, 3 * SLOWDOWN)
         time.sleep(3)
         self.assertFalse(os.path.exists(os.path.join(self.top, "survived")))
 

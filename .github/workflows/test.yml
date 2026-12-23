@@ -29,8 +29,8 @@ jobs:
           - { name: Linux ARM, os: ubuntu-24.04-arm, python: "3.13" }
           - { name: macOS Apple Silicon, os: macos-26, python: "3.9" }
           - { name: macOS Apple Silicon, os: macos-26, python: "3.14" }
-          - { name: macOS Intel, os: macos-26-intel, python: "3.13" }
-          - { name: Windows (trial), os: windows-2025, python: "3.13", trial: true }
+          - { name: macOS Intel, os: macos-26-intel, python: "3.13", slowdown: "5" }
+          - { name: Windows (trial), os: windows-2025, python: "3.13", trial: true, slowdown: "3" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +46,7 @@ jobs:
         env:
           PYTHONPATH: plugin
           PYTHONUTF8: "1"
+          GHOSTSCAN_TEST_SLOWDOWN: ${{ matrix.slowdown || '1' }}
 
   release-check:
     runs-on: ubuntu-24.04

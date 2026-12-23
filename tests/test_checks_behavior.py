@@ -17,6 +17,7 @@ import tempfile
 import time
 import unittest
 import zipfile
+from unittest import mock
 
 import ghostscan
 from ghostscan import model as m
@@ -26,6 +27,9 @@ from ghostscan.checks.integrity import IntegrityCheck, git_settings
 from ghostscan.checks.models import ModelFileCheck, rank
 from ghostscan.engine import Context, Options, _run_one
 from ghostscan.walk import Tree
+
+# A shared machine can be several times slower than a real one; see .github/workflows/test.yml.
+SLOWDOWN = float(os.environ.get("GHOSTSCAN_TEST_SLOWDOWN", "1"))
 
 RANK = {name: i for i, name in enumerate(m.SEVERITIES)}
 BLOB = base64.b64encode(b"print('harmless fixture, never executed') # padding padding").decode()
@@ -280,7 +284,7 @@ def scan(path):
         start = time.monotonic()
         self.scan({"a.sh": "curl " * 60_000, "b.js": "eval(" * 60_000 + "atob(", "c.py": "exec(a" + "(" * 100_000 + "b64decode",
                    "d.sh": "x" + " " * 300_000 + "y", "e.py": "stratum+tcp://.ssh/id_rsa requests.post(" * 8_000})
-        self.assertLess(time.monotonic() - start, 15)
+        self.assertLess(time.monotonic() - start, 15 * SLOWDOWN)
 
 
 class Install(Case):
@@ -591,7 +595,7 @@ class Hostile(Case):
                     start = time.process_time()
                     self.scan({name: (unit * (1_000_000 // len(unit) + 1))[:1_000_000]})
                     spent = time.process_time() - start
-                    if spent > 2:
+                    if spent > 2 * SLOWDOWN:
                         slow.append((round(spent, 1), name, unit[:20]))
         self.assertEqual(slow, [])
 
@@ -619,6 +623,12 @@ class Integrity(Case):
         findings = self.scan({"a": "x"}, links=[("inside", "a"), ("keys", os.path.expanduser("~/.ssh")), ("up", "../..")])
         by_path = {f.path: f.severity for f in findings}
         self.assertEqual(by_path, {"keys": "high", "up": "medium"})
+
+    def test_windows_link_targets(self):
+        result = m.EngineResult("ghost.integrity", "File integrity")
+        targets = {"keys": "C:\\Users\\me\\.ssh", "up": "..\\..\\.aws\\credentials", "tools": "..\\..\\tools"}
+        IntegrityCheck._links(mock.Mock(escaping_symlinks=list(targets.items())), result)
+        self.assertEqual({f.path: f.severity for f in result.findings}, {"keys": "high", "up": "high", "tools": "medium"})
 
     def test_git_config_that_runs_commands(self):
         for line in ("fsmonitor = ./x.sh", "sshCommand = sh -c x", "pager = ./x", "sshCommand = ssh -o ProxyCommand=./x"):
