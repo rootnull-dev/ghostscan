@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="40" viewBox="0 0 250 40" role="img" aria-labelledby="title desc">
+<title id="title">LOW OBSERVED RISK</title>
+<desc id="desc">Verdict label: LOW OBSERVED RISK</desc>
+<rect width="250" height="40" rx="8" fill="#000000"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#B6FF50"><text x="14" y="26">[✓]</text><text x="54" y="26">LOW OBSERVED RISK</text></g>
+</svg>

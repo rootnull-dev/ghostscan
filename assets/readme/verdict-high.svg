@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="40" viewBox="0 0 250 40" role="img" aria-labelledby="title desc">
+<title id="title">HIGH RISK</title>
+<desc id="desc">Verdict label: HIGH RISK</desc>
+<rect width="250" height="40" rx="8" fill="#000000"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="16" font-weight="700" fill="#FF6B6B"><text x="14" y="26">[×]</text><text x="54" y="26">HIGH RISK</text></g>
+</svg>

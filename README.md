@@ -1,20 +1,21 @@
-<p align="center"><img src="assets/ghostscan.svg" alt="GhostScan" width="760"></p>
-<p align="center"><b>See what others miss.</b></p>
+<p align="center">
+  <img src="./assets/readme/hero.webp" width="100%" alt="GhostScan. See what others miss: know what is inside a project before Claude installs it. Illustration of a magnifying glass revealing a small green ghost hidden among files.">
+</p>
 
-GhostScan is a free Claude Code plugin that reviews software **before** Claude installs it. It
-reads the files on your computer, tells you in plain English what it noticed, and never runs any of
-it. The result appears in your conversation: no website, no account, no extra AI cost for the scan.
+GhostScan is a free Claude Code plugin that reviews software **before** Claude installs it. It reads
+the files on your computer, tells you in plain English what it noticed, and never runs any of it.
 
-> Status: 0.1.0, a local beta. It has not been published yet.
+No website, no account, no extra AI cost for the scan.
 
-![A HIGH RISK report from the demo](docs/images/risky.svg)
-
-*Real output from `python3 examples/demo.py risky`, a harmless folder made for the demo.*
+<p align="center">
+  <img src="./docs/images/risky.svg" width="620" alt="A GhostScan report with the verdict HIGH RISK. It lists a script that is downloaded and run during install, and hidden instructions in CLAUDE.md.">
+  <br><sub>Real output from <code>python3 examples/demo.py risky</code>, a harmless folder made for the demo.</sub>
+</p>
 
 ## Install
 
-You need Claude Code 2.1.271 or newer and Python 3.9 or newer (`python3 --version`). There is
-nothing else to install. From the folder that contains this README:
+You need Claude Code 2.1.271 or newer and Python 3.9 or newer. From the folder that contains this
+README:
 
 ```
 claude plugin marketplace add ./
@@ -23,14 +24,19 @@ claude plugin install ghostscan@ghostscan
 
 Start a new Claude Code session and type `/ghostscan:status` to check that it works.
 
-To try it without installing: `claude --plugin-dir ./plugin`
+> [!NOTE]
+> Version 0.1.0 is a local beta, tested on a Mac with Apple silicon. Linux and Windows are untested.
 
 ## Use
 
-Mostly, you do nothing. When Claude clones a repository, GhostScan reviews it. When Claude is about
-to install from a folder and something looks wrong or could not be checked, you are asked first. If
-Claude tries to download and install in one command, GhostScan tells it to do that in two steps, so
-the review can happen in between.
+Mostly, you do nothing.
+
+<p align="center">
+  <img src="./assets/readme/how-it-works.svg" width="100%" alt="How it works: 1. Claude clones a project. 2. GhostScan reads the files. 3. You get a verdict in your chat. 4. You decide; if something is risky or unclear, you are asked first.">
+</p>
+
+If Claude tries to download and install in one command, GhostScan tells it to do that in two steps,
+so the review can happen in between.
 
 You can also ask, or type a command:
 
@@ -42,24 +48,25 @@ You can also ask, or type a command:
 | "Which checks completed?" | `/ghostscan:report technical` |
 | | `/ghostscan:history`, `/ghostscan:settings`, `/ghostscan:help` |
 
-Typed commands are answered by GhostScan itself and use no AI tokens. Claude Code prints
-"operation blocked by hook" above those answers. That line is normal: it means Claude did not need
-to be asked.
+Typed commands use no AI tokens. Claude Code prints "operation blocked by hook" above the answer.
+That is normal: it means Claude did not need to be asked.
 
-### The four verdicts
+## The four verdicts
 
-| Verdict | Meaning |
+| Verdict | What it means |
 | --- | --- |
-| LOW OBSERVED RISK | The completed checks found nothing significant. **Not a guarantee of safety** |
-| CAUTION | Something deserves a look before you go on |
-| HIGH RISK | Serious evidence. Do not install until someone has reviewed it |
-| INCONCLUSIVE | Not enough could be checked. Treat it as not reviewed |
+| <img src="./assets/readme/verdict-low.svg" width="220" alt="LOW OBSERVED RISK"> | The completed checks found nothing significant. **Not a guarantee of safety** |
+| <img src="./assets/readme/verdict-caution.svg" width="220" alt="CAUTION"> | Something deserves a look before you go on |
+| <img src="./assets/readme/verdict-high.svg" width="220" alt="HIGH RISK"> | Serious evidence. Do not install until someone has reviewed it |
+| <img src="./assets/readme/verdict-inconclusive.svg" width="220" alt="INCONCLUSIVE"> | Not enough could be checked. Treat it as not reviewed |
 
 To see all four on harmless folders, run `python3 examples/demo.py`.
 
-## What it checks
+## What it looks for
 
-Seven checks are built in:
+<p align="center">
+  <img src="./assets/readme/scan.webp" width="100%" alt="Illustration: a green scanning line passes through a dark cube of blocks and reveals a red one hidden inside.">
+</p>
 
 - **Install scripts**: commands that run by themselves during an install
 - **Risky code**: download-and-run, hidden code, password and wallet access, persistence
@@ -85,8 +92,8 @@ folder. It never installs them, and a missing scanner is shown as not used, neve
 - Known vulnerabilities are looked up only with OSV-Scanner installed and online lookups turned on,
   or its offline database present.
 
-[THREAT_MODEL.md](THREAT_MODEL.md) has the full list. GhostScan helps you decide; it does not decide
-for you, and it never approves anything on your behalf.
+GhostScan helps you decide; it never approves anything on your behalf. The
+[threat model](THREAT_MODEL.md) has the full list.
 
 ## Privacy
 
@@ -97,7 +104,24 @@ for you, and it never approves anything on your behalf.
 - Claude receives a short summary: verdict, finding titles and file names. Quoted file content is
   shown to you, never to Claude.
 
-## Tokens and speed
+## Good to know
+
+<details>
+<summary><b>Settings</b></summary>
+
+Type `/config` in Claude Code and look for GhostScan.
+
+| Setting | Default | Choices |
+| --- | --- | --- |
+| Automatic review | on | on, off |
+| When something is found | `ask` | `notify` only tells you, `ask` asks first, `strict` also blocks HIGH RISK |
+| Mode | `smart` | `local` keeps results from Claude, `smart` gives it a short note, `explain` lets it explain findings |
+| Look up known problems online | off | on, off |
+
+</details>
+
+<details>
+<summary><b>Tokens and speed</b></summary>
 
 The scan itself makes no AI calls: GhostScan has no code that could make one. What you may still use:
 
@@ -117,26 +141,27 @@ Measured on an Apple silicon Mac with Python 3.9, built-in checks, small synthet
 | 10,000 | 0.71 s | 0.40 s |
 
 Peak memory was 38 MB, and an ordinary shell command took about 20 ms longer per hook call, or about
-55 ms if it mentions something like "add" or "install". Real
-repositories have larger files: a 145 MB tree took about 12 seconds. The optional scanners add
-seconds to a minute.
+55 ms if it mentions something like "add" or "install". Real repositories have larger files: a 145 MB
+tree took about 12 seconds. The optional scanners add seconds to a minute.
 
-## Settings
+</details>
 
-Type `/config` in Claude Code and look for GhostScan.
+<details>
+<summary><b>Try it without installing, update, uninstall</b></summary>
 
-| Setting | Default | Choices |
-| --- | --- | --- |
-| Automatic review | on | on, off |
-| When something is found | `ask` | `notify` only tells you, `ask` asks first, `strict` also blocks HIGH RISK |
-| Mode | `smart` | `local` keeps results from Claude, `smart` gives it a short note, `explain` lets it explain findings |
-| Look up known problems online | off | on, off |
+Try it for one session:
 
-## Update and uninstall
+```
+claude --plugin-dir ./plugin
+```
+
+Update:
 
 ```
 claude plugin update ghostscan@ghostscan
 ```
+
+Uninstall:
 
 ```
 claude plugin uninstall ghostscan@ghostscan
@@ -146,7 +171,10 @@ claude plugin marketplace remove ghostscan
 Uninstalling also deletes saved reports. If you ran GhostScan directly in a terminal, delete
 `~/.ghostscan` too. Claude Code may keep an unused copy of the plugin in its own cache.
 
-## If something goes wrong
+</details>
+
+<details>
+<summary><b>If something goes wrong</b></summary>
 
 | Problem | Try |
 | --- | --- |
@@ -155,14 +183,11 @@ Uninstalling also deletes saved reports. If you ran GhostScan directly in a term
 | INCONCLUSIVE | `/ghostscan:report technical` shows which check did not finish |
 | A false alarm | `/ghostscan:report detailed` shows the evidence. Please open an issue |
 
-## Platforms
+</details>
 
-Tested on macOS with Apple silicon. Linux should work but has not been tested. On Windows it needs a
-`python3` command and is untested.
+---
 
-## More
-
-[Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) ·
+[Threat model](THREAT_MODEL.md) · [Architecture](ARCHITECTURE.md) ·
 [Integration decisions](docs/integrations.md) · [Claude Code behavior](docs/claude-code.md) ·
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Third-party notices](THIRD_PARTY_NOTICES.md)
