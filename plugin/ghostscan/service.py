@@ -34,10 +34,10 @@ def engines() -> List[Engine]:
 
 
 def review(target: str, store: Store, options: Optional[Options] = None,
-           progress: Optional[Progress] = None, use_cache: bool = True) -> m.Assessment:
+           progress: Optional[Progress] = None, use_cache: bool = True, place: str = "") -> m.Assessment:
     options = options or Options()
     start = time.monotonic()
-    tree = Tree(target, start + options.budget)
+    tree = Tree(target, start + options.budget, place)
     active = engines()
     key = cache_key(tree.fingerprint, active, options) if tree.cacheable else ""
     if key and use_cache:

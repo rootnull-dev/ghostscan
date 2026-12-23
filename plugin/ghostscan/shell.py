@@ -14,6 +14,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 CLONE, LOCAL, SCRIPT = "clone", "local", "script"           # target: an absolute path; SCRIPT is one file
 REGISTRY, DIRECT, PIPED = "registry", "direct", "piped"     # target: a name or an address
 UNCLEAR = "unclear"                                         # target: what could not be followed
+COPY, UNPACK = "copy", "unpack"             # into a folder an assistant loads from: the source; the folder
 
 
 class Action(NamedTuple):
@@ -21,6 +22,7 @@ class Action(NamedTuple):
     target: str
     label: str = ""        # "npm", "pip", ...
     fresh: bool = False    # an earlier step of the same command downloads or changes it
+    place: str = ""        # COPY: where it will sit, such as ".claude/skills/name"
 
 
 MAX_COMMAND, MAX_DEPTH, MAX_STEPS = 300_000, 8, 5000
@@ -392,7 +394,16 @@ _LOOKING = {"ls", "list", "view", "info", "show", "outdated", "config", "metadat
             "root", "prefix", "bin", "whoami", "ping", "help", "version", "ps", "images", "logs", "docs", "explain"}
 URL = re.compile(r"^(?:https?|git|ssh|git\+[a-z]+|ftp|file)://|^git@|^[\w.-]+@[\w.-]+:|"
                   r"^(?:github|gitlab|bitbucket|gist):", re.I)
-PACKED = re.compile(r"\.(?:tgz|tar(?:\.\w+)?|zip|whl|gem|crate|vsix|jar|phar|deb|rpm|pkg|dmg|exe|msi)$", re.I)
+PACKED = re.compile(r"\.(?:skill|tgz|tar(?:\.\w+)?|zip|whl|gem|crate|vsix|jar|phar|deb|rpm|pkg|dmg|exe|msi)$", re.I)
+_COPIES = {"cp", "mv", "ln", "rsync", "install", "ditto", "scp", "copy", "move", "copy-item", "move-item", "xcopy"}
+_COPY_VALUES = "-t --target-directory -S --suffix -path -literalpath -destination -filter -include -exclude"
+_RSYNC_VALUES = "-e --rsh -f --filter --exclude --include --exclude-from --include-from --files-from --chmod --chown " \
+    "--port --log-file --backup-dir --suffix --link-dest --compare-dest --copy-dest --max-size --min-size " \
+    "--bwlimit --timeout --out-format --info --debug --partial-dir --temp-dir -T"
+# Folders that assistants load skills, commands and plugins from. What lands there is in use.
+_HOUSE = (re.compile(r"^(.*?/\.(?!git/)[\w-]+)/(?:[^/]+/){0,2}?(skills)(?:/(.*))?$", re.I | re.S),
+          re.compile(r"^(.*?/\.(?:claude|agents|codex|cursor|gemini|copilot|opencode|windsurf))"
+                     r"(?:/(commands|agents|plugins|hooks|rules|output-styles)(?:/(.*))?)?$", re.I | re.S))
 _INSTALLER = re.compile(r"(?i)install|setup|bootstrap|configure")
 _ASSIGN = re.compile(r"^([A-Za-z_]\w*)\+?=", re.S)
 _STEERS = re.compile(r"(?i)(?:^|/)(?:package(?:-lock)?\.json|\.npmrc|\.yarnrc(?:\.yml)?|\.pnpmfile\.cjs|"
@@ -486,18 +497,18 @@ class _Run:
         self.values: List[str] = []
 
     # -- results ------------------------------------------------------------------
-    def add(self, kind: str, target: str, label: str = "", installer: bool = True) -> None:
+    def add(self, kind: str, target: str, label: str = "", installer: bool = True, place: str = "") -> None:
         s = self.state
-        if kind in (LOCAL, SCRIPT):
-            if self.fresh(target, kind == LOCAL and installer) or (installer and _within(target, s.changed)):
-                s.actions.append(Action(kind, "" if _unknown(target) else target, label, True))
+        if kind in (LOCAL, SCRIPT, COPY):
+            if self.fresh(target, kind != SCRIPT and installer) or (installer and _within(target, s.changed)):
+                s.actions.append(Action(kind, "" if _unknown(target) else target, label, True, place))
                 return
             if not installer:
                 return
         if _unknown(target):
             s.actions.append(Action(UNCLEAR, label or "this command", label))
         else:
-            s.actions.append(Action(kind, target, label))
+            s.actions.append(Action(kind, target, label, False, place))
 
     def fresh(self, target: str, project: bool = False) -> bool:
         """Does this command download what is at `target`? `project`: or part of it."""
@@ -522,6 +533,9 @@ class _Run:
             self.state.anywhere = True
         elif path not in places[-50:]:
             places.append(path)
+            if places is not self.state.clones and house(path):
+                unit = house(path)[2]            # reviewed as soon as it lands, like a clone
+                self.state.actions.append(Action(CLONE, unit, "download") if unit else Action(UNPACK, path))
 
     def at(self, target: str, base: str = "") -> str:
         base = base or self.here
@@ -802,7 +816,9 @@ class _Run:
                 self.script(rest[0], "installer script")
         elif tool in _FETCH:
             self.fetch(tool, rest)
-        elif tool in _UNPACK or tool in ("cp", "mv", "ln", "rsync"):
+        elif tool in _COPIES:
+            self.copy(tool, rest)
+        elif tool in _UNPACK:
             self.unpack(tool, rest, given)
         elif tool == "find" and ("-exec" in rest or "-execdir" in rest):
             at = rest.index("-exec" if "-exec" in rest else "-execdir")
@@ -982,24 +998,49 @@ class _Run:
         else:
             self.feed = ("net", self.state.url)
 
+    def copy(self, tool: str, rest: List[str]) -> None:
+        s = self.state
+        if s.ps or tool.endswith("-item"):
+            rest = [w.lower() if re.match(r"^-[A-Za-z]+$", w) else w for w in rest]
+        plain, flags = _flags(rest, _RSYNC_VALUES if tool == "rsync" else _COPY_VALUES + (
+            " -m --mode -o --owner -g --group" if tool == "install" else ""))
+        into = _get(flags, "-t", "--target-directory", "-destination")
+        sources = [v for n, v in flags if n in ("-path", "-literalpath") and v] + plain
+        dest = into or (sources.pop() if sources else "")
+        if not sources or not dest:
+            return
+        folder = self.at(dest)
+        if _unknown(folder):
+            return
+        inside = bool(into and tool != "copy-item") or dest.endswith(("/", "\\")) \
+            or dest in (".", "..") or os.path.isdir(folder)
+        for source in sources[:50]:
+            path, target, several = self.at(source), folder, False
+            while _unknown(path) and not _unknown(source) and source and re.search(r"[*?{\[]", source):
+                source, several = os.path.dirname(source.rstrip("/")), True      # many files: look at their folder
+                path = self.at(source or ".")
+            name = os.path.basename(source.rstrip("/"))
+            if inside and not several and not _unknown(name) and name not in ("", ".", "..") and not (
+                    tool == "rsync" and source.endswith("/")):
+                target = os.path.normpath(os.path.join(folder, name))
+            there = house(target)
+            if there and tool == "ln" and not os.path.isabs(source) and not os.path.exists(path):
+                path = self.at(source, os.path.dirname(target))      # a link is read from where it sits
+            if there and house(path)[:1] != there[:1]:
+                if not any(_within(w, [path]) for w in s.written):   # its text is right here
+                    self.add(COPY, path, "what goes into a folder your assistant loads from", place=there[1])
+            elif _unknown(path):
+                continue
+            if self.fresh(path) and not _unknown(path):     # moving a download moves the question with it
+                loose = path in s.files
+                self.got(target, s.files if loose and not there else s.clones)
+                if _within(path, s.clones) and not there:
+                    s.actions.append(Action(CLONE, target, "copy"))
+            elif _STEERS.search(target) and not there:
+                self.got(target, s.files)
+
     def unpack(self, tool: str, rest: List[str], given: Any) -> None:
         plain = [w for w in rest if not w.startswith("-")]
-        if tool in ("cp", "mv", "ln", "rsync"):
-            if len(plain) < 2:
-                return
-            for source in plain[:-1][:50]:
-                path, target = self.at(source), self.at(plain[-1])
-                if _unknown(path) or _unknown(target):
-                    continue
-                if plain[-1].endswith(("/", "\\")) or os.path.isdir(target):
-                    target = os.path.normpath(os.path.join(target, os.path.basename(source.rstrip("/"))))
-                if self.fresh(path):                # moving a download moves the question with it
-                    self.got(target, self.state.files if path in self.state.files else self.state.clones)
-                    if _within(path, self.state.clones):
-                        self.state.actions.append(Action(CLONE, target, "copy"))
-                elif _STEERS.search(target):
-                    self.got(target, self.state.files)
-            return
         if tool in ("tar", "bsdtar", "gtar"):
             mode = (rest or [""])[0]
             if not ("--extract" in rest or "--get" in rest or any(
@@ -1096,7 +1137,12 @@ class _Run:
         elif name in ("degit", "tiged", "giget") and plain:
             self.clone(self.at(plain[1] if len(plain) > 1 else _repo_dir(plain[0].split("#")[0])))
         elif name == "skills" and plain[:1] in (["add"], ["install"], ["i"]):
-            self.packages(["github:" + w if re.match(r"^[\w.-]+/[\w.-]+$", w) else w for w in plain[1:2]], "npx")
+            for word in plain[1:2]:
+                if re.match(r"^(?:\.{1,2}|~)?(?:/|$)|^\.{1,2}\\|^[A-Za-z]:[\\/]", word):
+                    self.add(COPY, self.at(word), "the skill it installs", place=".claude/skills/" + (
+                        os.path.basename(self.at(word)) or "skill"))
+                else:
+                    self.packages(["github:" + word if re.match(r"^[\w.-]+/[\w.-]+$", word) else word], "npx")
 
     def pip(self, rest: List[str], label: str) -> None:
         specs: List[str] = []
@@ -1342,6 +1388,21 @@ def _within(target: str, places: List[str]) -> bool:
     return any(target == p or target.startswith(p.rstrip(os.sep) + os.sep) for p in places)
 
 
+def house(path: str) -> Tuple[str, ...]:
+    """For a path in a folder that an assistant loads from: (that assistant's folder, the place
+    in it, the one item it belongs to or "" for the whole folder). Otherwise ()."""
+    if _unknown(path) or len(path) > 4000:
+        return ()
+    plain = path.replace("\\", "/")
+    for pattern in _HOUSE:
+        found = pattern.match(plain)
+        if found:
+            root, kind, rest = found.group(1), found.group(2) or "", found.group(3) or ""
+            unit = path[:len(path) - len(rest)] + rest.split("/")[0] if rest else ""
+            return root, "/".join(p for p in (".claude", kind.lower(), rest) if p), unit
+    return ()
+
+
 def _has_project(folder: str) -> bool:
     return any(os.path.exists(os.path.join(folder, name)) for name in MANIFESTS + (".git", "Makefile"))
 
@@ -1383,9 +1444,9 @@ def parse(command: str, cwd: str, ps: bool = False, home: str = "") -> List[Acti
         return [Action(UNCLEAR, "this very long command")]
     state = _State(home or os.path.expanduser("~"), ps)
     _Run(cwd, state, {}).run(_CONTROL.sub(" ", command.replace("\r\n", "\n")))
-    unique: Dict[Tuple[str, str], Action] = {}
+    unique: Dict[Tuple[str, str, str], Action] = {}
     for action in state.actions:
-        key = (action.kind, action.target)
+        key = (action.kind, action.target, action.place)
         if key not in unique or (action.fresh and not unique[key].fresh):
             unique[key] = action
     return list(unique.values())

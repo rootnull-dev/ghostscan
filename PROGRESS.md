@@ -26,6 +26,11 @@ Milestone: 0.1.0 local beta. Updated 2026-12-23.
 
 - `git switch other && npm install` is sent back to be split as well: the other branch was not what
   got reviewed. New local branches and restored files are not affected.
+- Putting something into an assistant's folder counts as installing it. The source is reviewed as if it
+  already sat there (`Tree.place`), because that decides which files are read as instructions. Only
+  what is copied is reviewed, not the project around it.
+- Unpacking into one skill's own folder is reviewed afterwards, like a clone. Unpacking into the whole
+  `skills` folder asks first, since the new files could not be told apart.
 - Clones in the background are denied in `ask` and `strict`, because a half-finished clone looks clean.
 
 - **Name:** the owner chose to keep GhostScan (2026-12-23), knowing that `ghostscan` is taken on PyPI
@@ -33,7 +38,7 @@ Milestone: 0.1.0 local beta. Updated 2026-12-23.
   installs through Claude Code, not PyPI, so nothing has to be renamed.
 
 ## Done and tested (2026-12-23, macOS arm64)
-- 309 tests in seven files, Python 3.12. The plugin compiles on the system's Python 3.9.
+- 317 tests in seven files, Python 3.12. The plugin compiles on the system's Python 3.9.
 - Live Claude Code 2.1.346: typed commands cost 0 turns; a combined clone and install was stopped,
   split, and the clone reported HIGH RISK; `curl | sh` was stopped; a commit message that mentions
   installs was left alone.
@@ -43,7 +48,10 @@ Milestone: 0.1.0 local beta. Updated 2026-12-23.
 - Two independent security reviews by subagents. Findings were fixed and turned into tests, except the
   limits listed in THREAT_MODEL.md. The second round of fixes was checked with the reviewer's own
   probes, not by a third reviewer.
-- False alarms: 341 everyday commands and about 25 honest folders.
+- False alarms: 341 everyday commands and about 25 honest folders. Of 89 installed skills reviewed as if
+  they were being copied in, 87 were LOW, one CAUTION (it does read browser cookies) and one INCONCLUSIVE
+  (it ships `node_modules`).
+- 1.5 million random commands, many with copies into skill folders: no crash, slowest 48 ms.
 - Benchmark: see README.
 
 ## Not tested
@@ -52,8 +60,6 @@ Milestone: 0.1.0 local beta. Updated 2026-12-23.
   moment. The likely cost there is one repeated question.
 
 ## Next
-- Guard: copying or moving an unreviewed skill folder into place (`cp`, `mv` into a skills folder) is not
-  reviewed, and `npx skills add ./folder` is treated as a remote source. Found 2026-12-23.
 - Try it on Linux and Windows.
 - A square icon for the plugin directory (optional; the logo itself stays as it is).
 

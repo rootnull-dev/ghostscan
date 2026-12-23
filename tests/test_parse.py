@@ -261,13 +261,78 @@ class ParseTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual({(a.kind, a.target) for a in parse(command, CWD, ps=True)}, expected)
 
+    def places(self, command, ps=False):
+        # The fast exit must never skip a command that the parser knows.
+        actions = parse(command, CWD, ps, "/home/me")
+        if actions:
+            self.assertFalse(ghostscan_entry.ordinary(json.dumps({"tool_input": {"command": command}})), command)
+        return {(a.kind, a.target.replace(os.sep, "/"), a.place) for a in actions}
+
+    def test_putting_something_in_an_assistant_folder(self):
+        foo = {("copy", "/work/foo", ".claude/skills/foo")}
+        for command, expected in (
+                ("cp -r foo ~/.claude/skills/", foo),
+                ("cp -r foo/. ~/.claude/skills/foo/", foo),
+                ("cp -r foo/* ~/.claude/skills/foo/", foo),
+                ("rsync -a --exclude .git foo/ ~/.claude/skills/foo/", foo),
+                ("mkdir -p ~/.claude/skills && mv foo ~/.claude/skills/foo", foo),
+                ("ln -s /work/foo ~/.agents/skills/foo", foo),
+                ("ln -s ../../foo .claude/skills/foo", foo),
+                ("cp -t ~/.codex/skills foo", foo),
+                ("cd ~/.claude/skills && cp -r /work/foo .", foo),
+                ("D=~/.gemini/skills; cp -r foo $D/", foo),
+                ("for s in foo; do cp -r $s ~/.cursor/skills/; done", foo),
+                ("sudo cp -r foo ~/.claude/skills/", foo),
+                ("npx skills add ./foo", foo | {("registry", "skills", "")}),
+                ("cp -r foo/* ~/.claude/", {("copy", "/work/foo", ".claude")}),
+                ("install -m 644 a.md ~/.claude/commands/", {("copy", "/work/a.md", ".claude/commands/a.md")}),
+                ("cp a.md .claude/agents/b.md", {("copy", "/work/a.md", ".claude/agents/b.md")}),
+                ("cp -r $SRC ~/.claude/skills/",
+                 {("unclear", "what goes into a folder your assistant loads from", "")}),
+                ("unzip x.zip -d ~/.claude/skills", {("unpack", "/home/me/.claude/skills", "")}),
+                ("unzip x.zip -d ~/.claude/skills/x", {("clone", "/home/me/.claude/skills/x", "")}),
+                ("curl -s https://example.invalid/S -o ~/.claude/skills/x/SKILL.md",
+                 {("clone", "/home/me/.claude/skills/x", "")}),
+                ("curl -s https://example.invalid/S > ~/.claude/commands/x.md",
+                 {("clone", "/home/me/.claude/commands/x.md", "")}),
+                ("curl -sL https://example.invalid/a.tgz | tar xz -C ~/.claude/skills/x",
+                 {("clone", "/home/me/.claude/skills/x", "")})):
+            with self.subTest(command=command):
+                self.assertEqual(self.places(command), expected)
+        for command, expected in (
+                ("Copy-Item -Recurse -Path .\\foo -Destination ~/.claude/skills/foo", foo),
+                ("Expand-Archive x.zip -DestinationPath ~/.claude/skills",
+                 {("unpack", "/home/me/.claude/skills", "")})):
+            with self.subTest(command=command):
+                self.assertEqual(self.places(command, True), expected)
+
+    def test_download_and_copy_together_is_noticed(self):
+        for command in ("git clone https://example.invalid/a/t && cp -r t/s ~/.claude/skills/",
+                        "T=$(mktemp -d); git clone https://example.invalid/a/t $T; cp -r $T/s ~/.claude/skills/",
+                        "unzip x.zip -d x && mv x/foo ~/.claude/skills/"):
+            with self.subTest(command=command):
+                self.assertTrue(any(a.kind == "copy" and a.fresh for a in parse(command, CWD, home="/home/me")))
+
+    def test_ordinary_copies_stay_quiet(self):
+        for command in ("cp a.txt b.txt", "mv a b", "rsync -a --exclude x src/ out/", "cp -r $X $Y",
+                        "cp -r skills /tmp/", "cp a.md docs/skills/a.md", "cp a.md commands/a.md",
+                        "cp pre-commit .git/hooks/", "ls ~/.claude/skills", "rm -rf ~/.claude/skills/x",
+                        "cp -r ~/.claude/skills/a ~/backup/", "cp -r ~/.claude/skills/a ~/.claude/skills/b",
+                        "for s in ~/.claude/skills/*; do cp -r $s /tmp/b; done", "unzip x.zip -d out",
+                        "cp ~/.claude/settings.json ~/.claude/settings.json.bak",
+                        "curl -s https://example.invalid/l.png -o logo.png",
+                        "mkdir s; cat > s/SKILL.md <<'EOF'\nhi\nEOF\ncp -r s ~/.claude/skills/"):
+            with self.subTest(command=command):
+                self.assertEqual(self.places(command), set())
+
     def test_hostile_commands_finish_quickly(self):
         import time
         for command in ("$(" * 40_000, "`" * 99_999, "\"$(" * 40_000, "(" * 99_999, "<<A\n" * 40_000,
                         "a=$a$a$a;" * 30_000, "bash -c '" * 20_000, "npm i " + "a " * 99_000,
                         "eval \"$(echo eval)\";" * 5_000, "x" * 400_000, "${" * 90_000, "'" * 99_999,
                         "a='$a $a'; eval $a; " * 9_000, "sudo " * 50_000, "-" * 200_000, "curl -" + "f" * 200_000,
-                        "tar " + "x" * 100_000 + "1", "bash " + "install" * 20_000 + "!", "pip install " + "[" * 99_999,
+                        "tar " + "x" * 100_000 + "1", "cp -r a ~/" + ".a/" * 60_000 + "skills",
+                        "cp " + "a " * 60_000 + "~/.claude/skills/", "cp a ~/.claude/skills/x;" * 9_000, "bash " + "install" * 20_000 + "!", "pip install " + "[" * 99_999,
                         "a='" + "x" * 19_000 + "'; echo " + "$a" * 8000, "cp /*/*/*/*/* x",
                         "".join("curl -Oa/b%d;" % i for i in range(2400)) + "mv " + "a " * 60_000 + "b",
                         "for i in " + "a " * 30 + ";do for j in " + "a " * 30 + ";do for k in " + "a " * 30 + ";do x;done;done;done"):

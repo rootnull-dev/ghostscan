@@ -17,6 +17,21 @@ it found, and runs none of it. Free and open source.
   <br><sub>A re-creation with a harmless, made-up skill. GhostScan's message is word for word.</sub>
 </p>
 
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="50%"><h3>0 tokens</h3>to scan. No AI is asked, so there is no usage to pay for</td>
+    <td align="center" valign="top" width="50%"><h3>~70 tokens</h3>is the whole note Claude got about a skill repository of 3,822 files</td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%"><h3>1.9 seconds</h3>to check all 3,822 of those files on a Mac</td>
+    <td align="center" valign="top" width="50%"><h3>0 uploads</h3>Your files stay on your computer</td>
+  </tr>
+</table>
+
+An AI that reads only the 17 `SKILL.md` files in that same repository takes in about 10,000 tokens.
+It can also be fooled by what they say. GhostScan follows fixed rules, so text written to talk an AI
+round has no effect on it. ([How this was measured](#tokens-and-speed))
+
 ## Why look inside?
 
 A skill is a set of instructions your AI follows, often with scripts it can run on your computer.
@@ -39,6 +54,8 @@ Start a new Claude Code session and type `/ghostscan:status` to check that it wo
 to install things the way you always do:
 
 - **Claude clones a skill or project.** GhostScan reads it and shows a verdict in your chat.
+- **Claude copies, moves or unzips a skill into place.** A copy is checked before it goes in. An unpacked
+  ZIP is checked the moment it lands, or you are asked first.
 - **Claude tries to install from it or run its setup script.** If the verdict is bad or unclear, you
   are asked first.
 - **Claude uses `npx skills add`.** That downloads and installs in one go, so there is nothing to read
@@ -99,23 +116,18 @@ If you already have [OSV-Scanner](https://github.com/google/osv-scanner),
 [GuardDog](https://github.com/DataDog/guarddog),
 [Skill Scanner](https://github.com/cisco-ai-defense/skill-scanner) or
 [ModelScan](https://github.com/protectai/modelscan), GhostScan uses them too when they fit the
-folder. It never installs them, and a missing scanner is shown as not used, never as passed.
+folder. It never installs them, and a missing scanner is shown as not used, never as passed. Known
+vulnerabilities in packages are looked up only through OSV-Scanner.
 
-## What it can't do
+## Good to know
 
-- **Promise that something is safe.** It matches known patterns, and a careful attacker can get past it.
-- **See what code does when it runs.** It only reads.
-- **Look inside packages downloaded during an install**, such as `npm install some-package`. It tells
-  you so.
-- **Check what you do yourself.** It sees only what Claude does. Your own terminal, `!` commands and `/plugin install`
-  are not covered.
-- **Notice a plain copy.** If you downloaded a skill as a ZIP and ask Claude to copy it into place,
-  GhostScan does not step in. Type `/ghostscan folder-name` first.
-- **Look up known vulnerabilities by itself.** That needs OSV-Scanner, with online lookups turned on or
-  its offline database present.
+A clean report means GhostScan found nothing it recognizes. **It is not a promise that a skill is
+safe.** It reads files without running them, and it can't see packages that an installer downloads
+later.
 
-You always decide. GhostScan can ask or block, but it never approves anything for you. The
-[threat model](THREAT_MODEL.md) has the full list.
+It steps in when Claude runs a command. For anything you download or install yourself, type
+`/ghostscan folder-name` first. You always decide: GhostScan can ask or block, but it never approves
+anything for you. The [threat model](THREAT_MODEL.md) lists every known limit.
 
 ## Privacy
 
@@ -159,6 +171,7 @@ Type `/config` in Claude Code and look for GhostScan.
 
 </details>
 
+<a id="tokens-and-speed"></a>
 <details>
 <summary><b>Tokens and speed</b></summary>
 
@@ -167,8 +180,13 @@ The scan itself makes no AI calls: GhostScan has no code that could make one. Wh
 | Situation | Text added for Claude |
 | --- | --- |
 | Typed command | none |
-| Automatic review or a question to Claude | one short note, at most 900 characters, plus Claude's normal reply |
+| Automatic review or a question to Claude | one short note, at most 900 characters (about 225 tokens), plus Claude's normal reply |
 | Having the plugin installed | about 190 tokens per session (estimate from `claude plugin details`) |
+
+The numbers at the top come from [taste-skill](https://github.com/Leonxlnx/taste-skill) at commit
+`bada7b7`: 3,822 files, 120 MB, built-in checks only, five runs of 1.9 seconds each. Claude's note was
+274 characters long, and the 17 `SKILL.md` files hold 40,000. Token counts assume 4 characters per
+token, so they are estimates. The project was picked for its size. It has no connection to GhostScan.
 
 Measured on an Apple silicon Mac with Python 3.9, built-in checks, small synthetic files
 (`python3 scripts/benchmark.py`):
@@ -176,12 +194,12 @@ Measured on an Apple silicon Mac with Python 3.9, built-in checks, small synthet
 | Files | First scan | Repeated scan |
 | ---: | ---: | ---: |
 | 10 | 0.19 s | 0.19 s |
-| 1,000 | 0.24 s | 0.21 s |
+| 1,000 | 0.24 s | 0.22 s |
 | 10,000 | 0.71 s | 0.40 s |
 
 Peak memory was 38 MB, and an ordinary shell command took about 20 ms longer per hook call, or about
-55 ms if it mentions something like "add" or "install". Real repositories have larger files: a 145 MB
-tree took about 12 seconds. The optional scanners add seconds to a minute.
+60 ms if it mentions something like "add" or "install". Larger files take longer: one 145 MB tree took
+about 12 seconds. The optional scanners add seconds to a minute.
 
 </details>
 

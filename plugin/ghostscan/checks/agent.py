@@ -36,6 +36,7 @@ class Layout:
     def __init__(self, tree: Tree):
         self.plugins: Set[str] = set()
         self.skills: Set[str] = set()
+        self.place = tree.place
         for entry in tree.files:
             if entry.rel.endswith(".claude-plugin/plugin.json"):
                 self.plugins.add(posixpath.dirname(posixpath.dirname(entry.rel)))
@@ -59,6 +60,8 @@ class Layout:
         found = _AGENT_DIR.search(entry.rel)
         if found:
             return entry.rel[:found.start() + 1]
+        if self.place and _AGENT_DIR.search(self.place + entry.rel):
+            return "./"
         for parent, rest in self._parents(entry.rel):
             if parent in self.plugins and rest.split("/", 1)[0] in _PLUGIN_DIRS:
                 return parent + "/"
@@ -761,7 +764,7 @@ def container_findings(text: str, data: Dict[str, Any]) -> Iterator[m.Finding]:
 
 # -- the engine ----------------------------------------------------------------------
 def _config_kind(entry: Entry, layout: Layout) -> str:
-    rel = "/" + entry.rel
+    rel = "/" + layout.place + entry.rel
     if entry.ext != ".json":
         return ""
     if rel.endswith(("/.claude/settings.json", "/.claude/settings.local.json")):
@@ -860,7 +863,7 @@ class AgentCheck(Engine):
         for finding in instructions(text, readme=owner is None):
             add(result, entry, finding, side)
         if owner is not None:
-            runs = entry.name.lower() == "skill.md" or "/commands/" in "/" + entry.rel
+            runs = entry.name.lower() == "skill.md" or "/commands/" in "/" + tree.place + entry.rel
             for finding in skill_config(text, runs):
                 add(result, entry, finding, side)
         return owner is not None

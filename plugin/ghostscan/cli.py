@@ -30,7 +30,7 @@ nothing in the folder is run, and nothing is sent anywhere.
 You can also just ask: "Is this repo safe to install?" or "Why was this flagged?"
 
 Automatic reviews: when Claude clones a repository, or is about to install from a
-folder, GhostScan reviews it first. It cannot see commands you run yourself in another
+folder or copy a skill into place, GhostScan reviews it first. It cannot see commands you run yourself in another
 terminal, or packages that are downloaded during an install.
 
 Verdicts

@@ -12,8 +12,8 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from .shell import (CLONE, DIRECT, LOCAL, MANIFESTS, PACKED, PIPED, REGISTRY, SCRIPT, UNCLEAR, URL,
-                    Action, git_root, parse)
+from .shell import (CLONE, COPY, DIRECT, LOCAL, MANIFESTS, PACKED, PIPED, REGISTRY, SCRIPT, UNCLEAR,
+                    UNPACK, URL, Action, git_root, house, parse)
 
 # Slower imports (hashlib, the engine) happen only once a command matters.
 
@@ -88,6 +88,8 @@ def _project(folder: str) -> str:
 def _locate(action: Action) -> Tuple[str, str]:
     """(what to review, why it cannot be reviewed)"""
     target = action.target
+    if action.kind == COPY and os.path.isdir(target) and not _broad(target):
+        return target, ""                       # only what is copied counts, not the project around it
     if os.path.isdir(target):
         return ("", "it is a shared folder with many unrelated files") if _broad(target) \
             else (_project(target), "")
@@ -96,7 +98,7 @@ def _locate(action: Action) -> Tuple[str, str]:
     if PACKED.search(target):
         return "", "it is a packed file, and GhostScan only reads files that are unpacked"
     folder = os.path.dirname(target)
-    return target if _broad(folder) else _project(folder), ""
+    return target if action.kind == COPY or _broad(folder) else _project(folder), ""
 
 
 def _name(target: str) -> str:
@@ -117,14 +119,18 @@ class Guard:
         self.context: List[str] = []
         self.deadline = time.monotonic() + BUDGET
 
-    def review(self, path: str):
-        """None when the time for this command is used up."""
+    def review(self, path: str, place: str = ""):
+        """None when the time for this command is used up. `place`: where it is about to be put,
+        because that decides which files an assistant will read as instructions."""
         from .engine import Options
         from .service import review
         left = self.deadline - time.monotonic()
         if left < 2:
             return None
-        return review(path, self.store, Options(self.settings.mode, self.settings.online, budget=left))
+        if place:
+            place = (place if os.path.isdir(path) else os.path.dirname(place)).rstrip("/") + "/"
+        return review(path, self.store, Options(self.settings.mode, self.settings.online, budget=left),
+                      place=place)
 
     def tell(self, a, key: str) -> None:
         """Show a result once per session; the model gets the compact form, once."""
@@ -155,8 +161,8 @@ class Guard:
         for action in actions:
             if action.kind == CLONE:
                 if action.fresh or background:
-                    self._unseen(action, "deny", want, "A repository is reviewed as soon as it is cloned, "
-                                 "which cannot work while the clone runs in the background. Run it as a "
+                    self._unseen(action, "deny", want, "A download is reviewed as soon as it arrives, "
+                                 "which cannot work while it runs in the background. Run it as a "
                                  "normal command.")
             elif action.fresh:
                 self._unseen(action, "deny", want, "A download is reviewed before it is installed or "
@@ -171,6 +177,11 @@ class Guard:
                              "address. GhostScan cannot see the contents until they are on this "
                              "computer. Safer: clone it first, let GhostScan review the folder, "
                              "then install from there." % (action.label, _name(action.target)))
+            elif action.kind == UNPACK:
+                self._unseen(action, "ask", want, "This would put files straight into %s, which your "
+                             "assistant loads from, and GhostScan cannot see them until they are "
+                             "unpacked. Safer: unpack them in another folder first, let GhostScan "
+                             "review that, then copy them over." % _name(action.target))
             elif action.kind == UNCLEAR:
                 self._unseen(action, "ask", want, "It was not possible to work out %s, so it was not "
                              "reviewed. Safer: use a plain command that names the folder or package."
@@ -182,12 +193,12 @@ class Guard:
                              if not action.label.startswith(("Claude", "MCP", "editor")) else
                              "%s %s runs with your permissions and GhostScan has not inspected it."
                              % (action.label, _name(action.target)))
-            elif action.kind in (LOCAL, SCRIPT):
+            elif action.kind in (LOCAL, SCRIPT, COPY):
                 path, problem = _locate(action)
-                if not problem and path in done:
+                if not problem and (path, action.place) in done:
                     continue
-                done.add(path)
-                a = None if problem else self.review(path)
+                done.add((path, action.place))
+                a = None if problem else self.review(path, action.place)
                 if a is None:
                     self._unseen(action, "ask", want, "%s was not reviewed: %s." % (
                         _name(action.target), problem or "the review of the other folders took too long"))
@@ -249,7 +260,7 @@ class Guard:
             self.messages.append("GhostScan [?] Not reviewed: %s was not there after the command "
                                  "finished." % _name(clones[0]))
         for path in there + ([""] if "" in clones else []):
-            a = self.review(path) if path else None
+            a = self.review(path, (house(path) or ("", ""))[1]) if path else None
             if a is not None:
                 self.tell(a, _concern(a, path))
             else:

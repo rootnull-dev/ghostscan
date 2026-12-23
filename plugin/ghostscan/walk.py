@@ -99,8 +99,9 @@ def decode(data: bytes) -> str:
 class Tree:
     """The inspected artifact. Checks read files only through `data` and `text`."""
 
-    def __init__(self, root: str, deadline: float = float("inf")):
+    def __init__(self, root: str, deadline: float = float("inf"), place: str = ""):
         self.root = os.path.realpath(root)
+        self.place = place                  # "" or the assistant folder it is about to be put in
         self.single_file = os.path.isfile(self.root)
         self.base = os.path.dirname(self.root) if self.single_file else self.root
         self.deadline = deadline
@@ -245,7 +246,7 @@ class Tree:
 
     # -- content -----------------------------------------------------------
     def _load(self) -> None:
-        digest = hashlib.sha256()
+        digest = hashlib.sha256(self.place.encode("utf-8", "surrogateescape"))
         hashed = 0
         for entry in self.files:
             if time.monotonic() > self.deadline:

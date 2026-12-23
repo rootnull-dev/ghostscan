@@ -9,6 +9,7 @@ code themselves.
 | --- | --- |
 | Code that runs during installation | Lifecycle scripts, `setup.py`, build hooks and the files they call are inspected before Claude installs from a folder |
 | Downloaded code that runs unseen | `curl ... \| sh` and installs from a direct address lead to a question first. A command that downloads and installs or runs in one go is sent back to be split, so the review can happen in between |
+| Skills put in place by hand | Copying, moving, linking or unpacking something into a folder that an assistant loads from (`skills`, `commands`, `agents`, `hooks` and similar) triggers a review of what goes in |
 | Instructions aimed at the AI | Hidden text, injection phrasing, committed hooks and permission changes in agent files |
 | Risky MCP servers | Unpinned, unencrypted, over-privileged or download-and-run server entries |
 | Unsafe model files | Pickle streams are read as opcodes and never loaded |
@@ -20,6 +21,9 @@ code themselves.
   GhostScan says so instead of guessing.
 - **Commands outside Claude.** Your own terminal, `!` commands, `/plugin install`, and scripts
   that a reviewed command starts are not seen.
+- **Skill files written some other way.** If Claude writes the file itself with its editing tools, or a
+  program copies it (`python -c "shutil.copy..."`), there is no review. The same goes for anything you
+  put in a skills folder yourself.
 - **A determined evasion of the command parser.** Shell can be written in ways no parser
   recognizes. GhostGuard is a safety net, not a sandbox. When it sees an install but cannot tell
   which folder or package, it asks.
@@ -39,6 +43,8 @@ code themselves.
 - **Packed files.** Archives, wheels and `.tgz` packages are not opened. GhostScan asks instead.
 - **Changes between the review and the install.** A program that is already running could swap files
   in that moment.
+- **Known vulnerabilities in packages.** GhostScan has no list of its own. That needs OSV-Scanner, with
+  online lookups turned on or its offline database present.
 - **Ordinary software bugs.** This is not a code audit.
 - **Checksums beside a file.** An attacker who can replace the file can replace the checksum. A
   match shows an intact download, not a trustworthy author.

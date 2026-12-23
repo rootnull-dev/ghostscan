@@ -11,7 +11,11 @@ HINTS = ("clone", "install", "npm", "npx", "pnpx", "pipx", "yarn", "bun", "uv", 
          "pip wheel", "requirement", "make deps", "plugin-dir", "marketplace", "-enc", "base64",
          "unzip", "untar", "tar x", "tar -", "tar z", "expand-archive", "7z", "wheel", "tap ", "deps", "nix ",
          "cookiecutter", "copier", "gh api", "gist", "urlopen", "requests.get", ".deb", ".rpm", ".pkg", ".msi",
-         "UserPromptExpansion")
+         "skills", "/commands", "/agents", "/plugins", "/hooks", "/rules", "output-styles",
+         ".agents", ".codex", ".cursor", ".gemini", ".copilot", ".opencode", ".windsurf",
+         "UserPromptExpansion") + tuple(
+    # The whole folder as a word of its own; the hook input always names a path below it.
+    ".claude" + end for end in (" ", '"', ";", "&", "|", ")", "*", "\\n", "/ ", '/"', "/;", "/&", "/|", "/)", "/*", "/."))
 
 
 def ordinary(raw):

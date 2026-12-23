@@ -177,6 +177,11 @@ class WalkTest(TreeCase):
         self.write("a.py", "two")
         self.assertNotEqual(first, Tree(self.root).fingerprint)
 
+    def test_where_it_goes_is_part_of_the_fingerprint(self):
+        self.write("a.md")
+        prints = {Tree(self.root, place=p).fingerprint for p in ("", ".claude/skills/a/", ".claude/commands/")}
+        self.assertEqual(len(prints), 3)        # a stored result never answers for another place
+
     def test_a_new_git_hook_changes_the_fingerprint(self):
         self.write("a.py")
         self.write(".git/hooks/pre-commit.sample")
