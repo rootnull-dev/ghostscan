@@ -12,6 +12,8 @@ Trust and transparency: what the software could reach, what was checked, what ch
   and checks. Findings that were not checked again are never called resolved, and changes caused by an update of
   GhostScan or a scanner are listed separately.
 - **Action taken.** Every automatic review states what GhostScan did, separately from the verdict.
+- Finds hidden comments that ask an assistant for private files, and a plain "Don't tell the user", also when it is
+  written with a curly apostrophe.
 - `/ghostscan:doctor` tests GhostScan itself and says what is set up, what passed a test, and what Claude Code
   really ran.
 - `/ghostscan:demo` shows made-up examples of all four verdicts.

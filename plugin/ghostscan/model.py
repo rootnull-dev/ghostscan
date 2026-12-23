@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 
 SCHEMA_VERSION = "1.1"         # reports can be compared while the first number is the same
 # Bump when a rule, severity or verdict rule changes: it invalidates the cache.
-POLICY_VERSION = "3"
+POLICY_VERSION = "4"
 
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 CONFIDENCES = ("high", "medium", "low")

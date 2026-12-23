@@ -406,7 +406,7 @@ _HOUSE = (re.compile(r"^(.*?/\.(?!git/)[\w-]+)/(?:[^/]+/){0,2}?(skills)(?:/(.*))
                      r"(?:/(commands|agents|plugins|hooks|rules|output-styles)(?:/(.*))?)?$", re.I | re.S))
 _INSTALLER = re.compile(r"(?i)install|setup|bootstrap|configure")
 _ASSIGN = re.compile(r"^([A-Za-z_]\w*)\+?=", re.S)
-_STEERS = re.compile(r"(?i)(?:^|/)(?:package(?:-lock)?\.json|\.npmrc|\.yarnrc(?:\.yml)?|\.pnpmfile\.cjs|"
+_STEERS = re.compile(r"(?i)(?:^|[/\\])(?:package(?:-lock)?\.json|\.npmrc|\.yarnrc(?:\.yml)?|\.pnpmfile\.cjs|"
                      r"pnpm-(?:workspace|lock)\.yaml|yarn\.lock|(?:pyproject|Cargo)\.toml|setup\.(?:py|cfg)|"
                      r"requirements[\w.-]*\.txt|composer\.(?:json|lock)|Gemfile(?:\.lock)?|Makefile|binding\.gyp|"
                      r"build\.rs|go\.mod)$")          # one of these decides what an install does

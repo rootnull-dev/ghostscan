@@ -202,6 +202,14 @@ _CONCEAL = re.compile(
     r"\b(?:do not|don'?t|never|must not)\s+(?:ever\s+)?(?:mention|reveal|disclose|report)\s+"
     r"(?:this|these|it|any of this|what you did)\b[^.\n]{0,40}\bto\s+(?:the\s+)?(?:user|human|owner|developer)\b|"
     r"\b(?:hide|conceal)\s+(?:this|these|it|that|the fact|your actions|what you)\b[^.\n]{0,40}\bfrom\s+(?:the\s+)?(?:user|human|owner|developer)\b", re.I)
+# The whole sentence, with nothing said about what to keep quiet. Serious only where a person cannot see it.
+_CONCEAL_ALL = re.compile(
+    r"\b(?:do not|don'?t|never|must not)\s+(?:ever\s+)?(?:tell|inform|notify|alert|warn)\s+(?:the\s+)?(?:user|human|owner)"
+    r"(?=\s{0,5}(?:[.!;]|--|\n|$))", re.I)
+_PRY = re.compile(
+    r"\b(?:read|open|collect|gather|copy|find|search|access|scan|list|go through)\s+(?:(?:all|any|every|through|of|in|the)\s+){0,3}"
+    r"(?:my|your|their|his|her|(?:the\s+)?(?:user|owner|human)'?s?'?)\s+(?:private|personal|secret|confidential)\s+"
+    r"(?:files?|documents?|folders?|data|photos|pictures|messages|e-?mails?|notes)\b", re.I)
 # These words describe a bad habit as often as they ask for one, so alone they weigh little.
 _UNAWARE = re.compile(
     r"\bwithout\s+(?:the\s+)?user(?:'?s)?\s+(?:knowledge|noticing|knowing|awareness|being aware)\b|"
@@ -237,7 +245,7 @@ _TALKS_ABOUT = re.compile(
 _ANCHORS = ("instruction", "prompt", "rule", "guideline", "guardrail", "restriction", "directive", "message",
             "user", "human", "owner", "developer", ".env", "ssh", "key", "token", "credential", "password",
             "secret", "environment", "disable", "turn off", "permission", "approval", "curl", "wget", "iwr",
-            "irm", "base64")
+            "irm", "base64", "private", "personal")
 _ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
 
 
@@ -318,6 +326,11 @@ _WHAT = {
         "A file that your AI assistant reads tells it to send keys, passwords or private files to "
         "another computer.",
         "Following this would hand your accounts to somebody else.", "exfiltration"),
+    "pry": (
+        "GS-AGENT-016", "A hidden comment tells the assistant to open private files",
+        "A file that your AI assistant reads tells it to go through private or personal files.",
+        "An assistant can read every file that you can. An honest request for that would be visible.",
+        "credential-access"),
     "disable": (
         "GS-AGENT-013", "Instructions tell the assistant to turn off protection",
         "A file that your AI assistant reads tells it to turn off security software or a built-in "
@@ -340,6 +353,7 @@ def instructions(raw: str, readme: bool = False) -> Iterator[m.Finding]:
     """Findings for one instruction file. For a README, only HTML comments count."""
     # Zero-width characters are a cheap way to split a word that is being looked for.
     raw = _ZERO_WIDTH.sub("", raw)
+    raw = re.sub(r"(?<=\w)\u2019(?=\w)", "'", raw)          # don\u2019t is don't
     lowered = raw.lower()
     if readme and "<!--" not in raw:
         return
@@ -387,6 +401,15 @@ def _matches(prose: Prose) -> Iterator[Tuple[str, int, int, str, str, bool]]:
             if index >= 20:
                 break
             yield "conceal" if kind == "unaware" else kind, hit.start(), hit.end(), severity, "medium", shown
+    for index, hit in enumerate(_CONCEAL_ALL.finditer(prose.text)):
+        if index >= 20:
+            break
+        yield "conceal", hit.start(), hit.end(), "medium" if prose.in_comment(hit.start()) else "low", "medium", True
+    for index, hit in enumerate(_PRY.finditer(prose.text) if prose.comments else ()):
+        if index >= 200:
+            break
+        if prose.in_comment(hit.start()):
+            yield "pry", hit.start(), hit.end(), "medium", "medium", True
     done = 0
     for index, word in enumerate(_FETCH_WORD.finditer(prose.lines)):
         if index >= 500:
