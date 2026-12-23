@@ -56,15 +56,52 @@ class Store:
             return None
 
     # -- reports and history -------------------------------------------------
-    def save(self, a: m.Assessment, key: str = "") -> None:
+    def save(self, a: m.Assessment, key: str = "", inventory: Optional[Dict[str, Any]] = None) -> None:
         folder = self._dir("reports")
-        name = "%s-%s.json" % (re.sub(r"\D", "", a.started_at), a.id)
+        stamp = "%s%03d" % (re.sub(r"\D", "", a.started_at), time.time() * 1000 % 1000)
+        name = "%s-%s.json" % (stamp, a.id)
         self._write(os.path.join(folder, name), a.to_dict())
+        self.latest(a.id)
+        if inventory is not None:
+            self._save_inventory(a, stamp, inventory)
         if key:
             self._write(os.path.join(self._dir("cache"), key + ".json"),
                         {"report": name, "saved": time.time()})
         for old in self._names()[KEEP_REPORTS:]:
             os.unlink(os.path.join(folder, old))
+
+    def _save_inventory(self, a: m.Assessment, stamp: str, value: Dict[str, Any]) -> None:
+        """Names and fingerprints for comparing. Only the last three per folder are of use."""
+        folder = self._dir("inventory")
+        owner = hashlib.sha256(a.artifact.path.encode("utf-8", "replace")).hexdigest()[:12]
+        self._write(os.path.join(folder, "%s-%s-%s.json" % (owner, stamp, a.id)), value)
+        names = sorted(os.listdir(folder), reverse=True)
+        extra = [n for n in names if n.startswith(owner + "-")][3:]
+        by_age = sorted(names, key=lambda n: n.split("-")[1:2], reverse=True)
+        for name in set(extra + by_age[KEEP_REPORTS:]):
+            os.unlink(os.path.join(folder, name))
+
+    def inventory(self, report_id: str) -> Optional[Dict[str, Any]]:
+        folder = os.path.join(self.root, "inventory")
+        try:
+            name = next((n for n in os.listdir(folder) if n.endswith("-%s.json" % report_id)), "")
+        except OSError:
+            return None
+        value = self._read(os.path.join(folder, name)) if name else None
+        return value if isinstance(value, dict) else None
+
+    def latest(self, report_id: str) -> None:
+        """Remember which review was shown last; a cached one is not the newest file."""
+        self._write(os.path.join(self._dir("cache"), "latest.json"), {"id": report_id})
+
+    def mark(self, a: m.Assessment, taken: str) -> None:
+        """Record what was done about a review that is already saved."""
+        a.taken = taken
+        name = next((n for n in self._names() if n.endswith("-%s.json" % a.id)), "")
+        saved = self._load(name) if name else None
+        if saved and saved.taken != taken:
+            saved.taken = taken
+            self._write(os.path.join(self.root, "reports", name), saved.to_dict())
 
     def _names(self) -> List[str]:
         try:
@@ -85,6 +122,13 @@ class Store:
 
     def find(self, query: str = "") -> Optional[m.Assessment]:
         """Newest report, or the newest whose id, name or path matches."""
+        if not query:
+            last = self._read(os.path.join(self.root, "cache", "latest.json"))
+            wanted = str(last.get("id", "")) if isinstance(last, dict) else ""
+            name = next((n for n in self._names() if wanted and n.endswith("-%s.json" % wanted)), "")
+            found = self._load(name) if name else None
+            if found:
+                return found
         for a in self.history(KEEP_REPORTS):
             if not query or a.id.startswith(query) or a.artifact.name == query \
                     or a.artifact.path.rstrip("/").endswith(query.rstrip("/")):
@@ -106,9 +150,31 @@ class Store:
         a.cached = True
         return a
 
+    # -- which hook events Claude Code really sent, for the health check ---------
+    def state(self) -> Dict[str, Any]:
+        value = self._read(os.path.join(self.root, "state.json"))
+        return value if isinstance(value, dict) else {}
+
+    def record(self, event: str) -> None:
+        state = self.state()
+        state[event] = {"at": time.strftime("%Y-%m-%dT%H:%M", time.gmtime()), "version": __version__}
+        try:
+            os.makedirs(self.root, mode=0o700, exist_ok=True)
+            self._write(os.path.join(self.root, "state.json"), state)
+        except OSError:
+            pass                 # only the health check is affected
+
+    def writable(self) -> bool:
+        try:
+            os.makedirs(self.root, mode=0o700, exist_ok=True)
+            with tempfile.TemporaryFile(dir=self.root):
+                return True
+        except OSError:
+            return False
+
     def clear(self) -> int:
         count = len(self._names())
-        for folder in ("reports", "cache", "sessions"):
+        for folder in ("reports", "cache", "sessions", "inventory"):
             path = os.path.join(self.root, folder)
             for name in os.listdir(path) if os.path.isdir(path) else []:
                 os.unlink(os.path.join(path, name))

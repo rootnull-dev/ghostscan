@@ -1,0 +1,61 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    # Windows is a trial: its result is shown, but it does not decide whether the run passes.
+    continue-on-error: ${{ matrix.trial == true }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-24.04, python: "3.9" }
+          - { name: Linux, os: ubuntu-24.04, python: "3.14" }
+          - { name: Linux ARM, os: ubuntu-24.04-arm, python: "3.13" }
+          - { name: macOS Apple Silicon, os: macos-26, python: "3.9" }
+          - { name: macOS Apple Silicon, os: macos-26, python: "3.14" }
+          - { name: macOS Intel, os: macos-26-intel, python: "3.13" }
+          - { name: Windows (trial), os: windows-2025, python: "3.13", trial: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      # No packages are installed: the plugin and its tests need only the standard library.
+      - run: python -m compileall -q plugin
+      - run: python -I plugin/scripts/ghostscan.py doctor
+      - run: python -I plugin/scripts/ghostscan.py demo
+      - run: python -m unittest discover -s tests
+        env:
+          PYTHONPATH: plugin
+          PYTHONUTF8: "1"
+
+  release-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python scripts/release.py check
+      - run: python scripts/release.py build dist

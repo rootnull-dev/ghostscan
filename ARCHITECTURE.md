@@ -17,9 +17,15 @@ plugin/                     what users install
     checks/                 built-in engines (standard library only)
     adapters/               optional third-party scanners the user already installed
     policy.py               merging and verdicts, fully deterministic
+    coverage.py             what was checked and what that leaves open, from the engine results
+    capabilities.py         Ghost Permissions: possible access, worked out after the verdict
+    compare.py              Ghost Diff: two saved reviews of the same folder or repository
+    doctor.py               Ghost Doctor: setup, self-test, and what Claude Code really ran
+    demo.py                 harmless made-up folders, for the demo, the self-test and examples/
     sanitize.py             redaction, escape-sequence and prompt-injection hygiene
-    cache.py                assessment cache and history
-    report/                 GhostReport: banner, colors, three report levels, JSON
+    cache.py                assessment cache, history, file fingerprints for comparisons
+    report/                 GhostReport: render.py (three levels), trust.py (permissions, coverage,
+                            comparison, health), page.py (layout), banner, colors, JSON
 ```
 
 Data flows one way: `Tree -> Engine.run -> Finding -> policy.conclude -> Assessment -> report`.
@@ -35,6 +41,16 @@ Data flows one way: `Tree -> Engine.run -> Finding -> policy.conclude -> Assessm
    `sanitize.label`) may reach the model.
 5. A missing, skipped or failed engine is reported as such, never as a pass.
 6. A finding answers six questions: observed, why, evidence, confidence, action, uncertainty.
+
+7. Verdict, coverage, access and action are four separate facts. `policy.conclude` decides the verdict before
+   `capabilities.summarize` runs, and only `guard.py` sets `Assessment.taken`, from the decision it returned.
+8. Numbers in reports are counted from engine results. No percentages, and nothing unfinished counts as done.
+
+## Access states
+
+UNEXPECTED: a critical or high finding shows it. REVIEW REQUIRED: a finding or a line of code points to it and the
+project does not declare it. EXPECTED: declared in a setting made for that. UNKNOWN: looked, no sign. NOT ASSESSED: the
+check did not finish. `_TOPICS` in `capabilities.py` maps finding topics to kinds of access.
 
 ## Severity
 

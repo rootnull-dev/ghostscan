@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .. import __version__, model as m
+from ..capabilities import concerns
+from ..compare import Diff
+from ..coverage import of as coverage_of
 from ..sanitize import clean, label
-from .banner import TAGLINE, wordmark
+from .page import Page, duration, plural, size, wrap  # noqa: F401  (wrap is used by the tests)
 from .style import Style, cell_width
+from .trust import access_section, change_line, comparison_section, coverage_line, coverage_section
 
 SUMMARY_WIDTH = 72
 CONTEXT_LIMIT = 900
@@ -96,118 +100,7 @@ _FILLER = set("a about all an and are can do does explain finding for how in is 
               "please rule show tell that the this to was what why".split())
 
 
-# ---------------------------------------------------------------- layout
-
-def _cut(word: str, width: int) -> int:
-    """How many characters of `word` fit in `width` columns, at least one."""
-    used = 0
-    for index, ch in enumerate(word):
-        used += cell_width(ch)
-        if used > width:
-            return max(1, index)
-    return len(word)
-
-
-def wrap(text: str, width: int) -> List[str]:
-    """Like textwrap, but counts terminal columns and splits words that cannot fit."""
-    lines, line, used = [], "", 0
-    for word in text.split():
-        size = cell_width(word)
-        if line and used + 1 + size > width:
-            lines.append(line)
-            line, used = "", 0
-        while size > width:
-            cut = _cut(word, width)
-            lines.append(word[:cut])
-            size -= cell_width(word[:cut])
-            word = word[cut:]
-        if word:
-            used += size + (1 if line else 0)
-            line = line + " " + word if line else word
-    return lines + [line] if line or not lines else lines
-
-
-class _Page:
-    def __init__(self, style: Style, width: int):
-        self.style = style
-        self.width = min(style.text_width, width)
-        self.lines: List[str] = []
-
-    def add(self, line: str = "") -> None:
-        self.lines.append(line)
-
-    def para(self, text, first: str = "", rest: str = "", color: str = "", bold: bool = False,
-             mark: bool = False) -> None:
-        """Wrapped text. `first` is a plain prefix, painted too when it is an icon (`mark`);
-        later lines align under it."""
-        rest = rest or " " * cell_width(first)
-        head = self.style.paint(first, color, bold) if mark else first
-        for i, line in enumerate(wrap(self.style.text(text), self.width - cell_width(rest))):
-            self.add((head if i == 0 else rest) + self.style.paint(line, color, bold))
-
-    def field(self, name: str, text, indent: int = 0, column: int = 14) -> None:
-        if not text:
-            return
-        pad = " " * indent
-        if self.width < 56:                     # no room for two columns
-            self.para("%s: %s" % (name, text), pad, pad + "  ")
-            return
-        lines = wrap(self.style.text(text), self.width - indent - column)
-        self.add(pad + self.style.paint(name.ljust(column), "muted") + lines[0])
-        for line in lines[1:]:
-            self.add(pad + " " * column + line)
-
-    def row(self, icon: str, name: str, state: str, color: str) -> None:
-        """Icon, name and a right-aligned state; the state drops to its own line if cramped."""
-        mark = self.style.icon(icon).ljust(5)
-        room = self.width - 5 - cell_width(state) - 2
-        lines = wrap(self.style.text(name), self.width - 5)
-        if len(lines) > 1 or cell_width(lines[0]) > room:
-            for i, line in enumerate(lines):
-                self.add((self.style.paint(mark, color) if i == 0 else " " * 5) + line)
-            self.add(" " * (self.width - cell_width(state)) + self.style.paint(state, color, True))
-            return
-        gap = " " * (room + 2 - cell_width(lines[0]))
-        self.add(self.style.paint(mark, color) + lines[0] + gap + self.style.paint(state, color, True))
-
-    def heading(self, text: str) -> None:
-        self.add()
-        self.add(self.style.paint(text, "", True))
-
-    def rule(self) -> None:
-        self.add(self.style.paint(self.style.rule(self.width), "muted"))
-
-    def brand(self, a: m.Assessment) -> None:
-        version = self.style.text("v" + clean(a.ghostscan_version or __version__, 20))
-        self.add(wordmark(self.style) + " " * (self.width - 9 - cell_width(version))
-                 + self.style.paint(version, "muted"))
-        self.add(self.style.paint(TAGLINE, "muted"))
-        self.rule()
-
-    def done(self) -> str:
-        return "\n".join(line.rstrip() for line in self.lines)
-
-
 # ---------------------------------------------------------------- facts
-
-def _plural(count: int, noun: str) -> str:
-    return "%s %s%s" % (format(count, ","), noun, "" if count == 1 else "s")
-
-
-def _duration(ms: int) -> str:
-    if ms < 1000:
-        return "%d ms" % ms
-    if ms < 60000:
-        return "%.1f s" % (ms / 1000)
-    return "%d min %d s" % divmod(ms // 1000, 60)
-
-
-def _size(count: int) -> str:
-    for unit, scale in (("MB", 1 << 20), ("KB", 1 << 10)):
-        if count >= scale:
-            return "%.1f %s" % (count / scale, unit)
-    return _plural(count, "byte")
-
 
 def _where(f: m.Finding) -> str:
     return "%s:%d" % (f.path, f.line) if f.path and f.line else f.path
@@ -262,34 +155,35 @@ def _names(a: m.Assessment) -> Dict[str, str]:
 
 # ---------------------------------------------------------------- shared sections
 
-def _artifact(page: _Page, a: m.Assessment) -> None:
+def _artifact(page: Page, a: m.Assessment) -> None:
     art = a.artifact
     room = page.width - 14
     page.field("Repository" if art.commit or art.source else "Folder",
                _tail(page.style.text(art.name), 2 * room))
-    page.field("Files", "%s, %s" % (_plural(art.files, "file"), _size(art.bytes)))
+    page.field("Files", "%s, %s" % (plural(art.files, "file"), size(art.bytes)))
     ran = [e for e in a.engines if not _unused(e) and e.status != m.NOT_APPLICABLE]
     page.field("Checks", "%d of %d completed" % (
         sum(1 for e in ran if e.status == m.COMPLETED), len(ran)))
-    took = _duration(a.duration_ms)
+    page.field("Coverage", coverage_line(a))
+    took = duration(a.duration_ms)
     if a.cached:
         when = " from %s" % clean(a.started_at, 25) if a.started_at else ""
         took = "cached result%s (the scan took %s)" % (when, took)
     page.field("Time", took)
 
 
-def _engines(page: _Page, a: m.Assessment) -> None:
+def engine_rows(page: Page, a: m.Assessment, name_unused: bool = True) -> None:
     for e in a.engines:
         if not _unused(e):
             icon, state, color = _engine_state(a, e)
             page.row(icon, e.name, state, color)
     unused = [e.name for e in a.engines if _unused(e)]
-    if unused:
+    if unused and name_unused:
         page.para("Optional scanners not used: %s" % ", ".join(unused),
                   page.style.icon("na").ljust(5), color="muted", mark=True)
 
 
-def _counts(page: _Page, a: m.Assessment) -> None:
+def _counts(page: Page, a: m.Assessment) -> None:
     heads, numbers = "", ""
     for severity in m.SEVERITIES:
         count = a.counts.get(severity, 0)
@@ -305,14 +199,20 @@ def _counts(page: _Page, a: m.Assessment) -> None:
     page.add(numbers)
 
 
-def _verdict(page: _Page, a: m.Assessment) -> None:
+def _verdict(page: Page, a: m.Assessment) -> None:
     icon, color = VERDICT_LOOK.get(a.verdict, ("unknown", "warning"))
     page.para("VERDICT: %s" % a.verdict, page.style.icon(icon) + " ", color=color, bold=True,
               mark=True)
     page.para(a.reason)
+    if a.taken:
+        page.para("ACTION TAKEN: %s. %s" % (a.taken, m.TAKEN.get(a.taken, "")), style_mark(page), mark=True)
 
 
-def _title(page: _Page, number: int, f: m.Finding) -> int:
+def style_mark(page: Page) -> str:
+    return page.style.icon("result") + " "
+
+
+def _title(page: Page, number: int, f: m.Finding) -> int:
     """Numbered heading of a finding; returns the indent for what follows."""
     icon, color = SEVERITY_LOOK.get(f.severity, ("warning", "warning"))
     first = "%d. " % number
@@ -321,7 +221,7 @@ def _title(page: _Page, number: int, f: m.Finding) -> int:
     return len(first)
 
 
-def _ask(page: _Page, *requests: str) -> None:
+def _ask(page: Page, *requests: str) -> None:
     page.add()
     for i, request in enumerate(requests):
         page.para(request, "Ask: " if i == 0 else "     ", color="scan")
@@ -329,13 +229,13 @@ def _ask(page: _Page, *requests: str) -> None:
 
 # ---------------------------------------------------------------- reports
 
-def summary(a: m.Assessment, style: Style) -> str:
+def summary(a: m.Assessment, style: Style, follow_up: bool = True) -> str:
     """Level 1: what a person needs to decide."""
-    page = _Page(style, SUMMARY_WIDTH)
-    page.brand(a)
+    page = Page(style, SUMMARY_WIDTH)
+    page.brand(a.ghostscan_version)
     _artifact(page, a)
     page.add()
-    _engines(page, a)
+    engine_rows(page, a)
     page.add()
     _counts(page, a)
     page.add()
@@ -348,8 +248,9 @@ def summary(a: m.Assessment, style: Style) -> str:
                 page.add(" " * indent + style.paint(
                     _tail(style.text(_where(f)), page.width - indent), "muted"))
         if len(a.findings) > 3:
-            page.para("%s not shown here." % _plural(len(a.findings) - 3, "more finding"),
+            page.para("%s not shown here." % plural(len(a.findings) - 3, "more finding"),
                       color="muted")
+    access_section(page, a, True)
     if a.limitations:
         page.heading("NOT COVERED")
         for text in a.limitations[:4]:
@@ -359,11 +260,12 @@ def summary(a: m.Assessment, style: Style) -> str:
     if a.action:
         page.heading("NEXT STEP")
         page.para(a.action, style.icon("result") + " ")
-    _ask(page, "show me the detailed report", *(["explain finding 1"] if a.findings else []))
+    if follow_up:
+        _ask(page, "show me the detailed report", *(["explain finding 1"] if a.findings else []))
     return page.done()
 
 
-def _finding(page: _Page, a: m.Assessment, number: int, f: m.Finding) -> None:
+def _finding(page: Page, a: m.Assessment, number: int, f: m.Finding) -> None:
     indent = _title(page, number, f)
     names = _names(a)
 
@@ -393,8 +295,8 @@ def _finding(page: _Page, a: m.Assessment, number: int, f: m.Finding) -> None:
 
 def detailed(a: m.Assessment, style: Style) -> str:
     """Level 2: every finding with its evidence."""
-    page = _Page(style, 88)
-    page.brand(a)
+    page = Page(style, 88)
+    page.brand(a.ghostscan_version)
     _artifact(page, a)
     page.add()
     _verdict(page, a)
@@ -408,14 +310,9 @@ def detailed(a: m.Assessment, style: Style) -> str:
         if number > 1:
             page.add()
         _finding(page, a, number, f)
-    page.heading("CHECKS")
-    _engines(page, a)
-    gaps = _incomplete(a)
-    if gaps:
-        page.heading("INCOMPLETE CHECKS")
-        for e in gaps:
-            page.para("%s: %s" % (e.name, "; ".join([e.note] * bool(e.note) + e.errors)
-                                  or e.status.lower().replace("_", " ")), "- ")
+    access_section(page, a, False)
+    page.heading("ASSESSMENT COVERAGE")
+    coverage_section(page, a, engine_rows)
     if a.limitations:
         page.heading("NOT COVERED")
         for text in a.limitations:
@@ -427,10 +324,10 @@ def detailed(a: m.Assessment, style: Style) -> str:
     return page.done()
 
 
-def technical(a: m.Assessment, style: Style) -> str:
+def technical(a: m.Assessment, style: Style, diff: Optional[Diff] = None, no_diff: str = "") -> str:
     """Level 3: how the result was produced."""
-    page = _Page(style, 88)
-    page.brand(a)
+    page = Page(style, 88)
+    page.brand(a.ghostscan_version)
     art = a.artifact
     _verdict(page, a)
     page.heading("ARTIFACT")
@@ -438,8 +335,9 @@ def technical(a: m.Assessment, style: Style) -> str:
                        ("Source", art.source or "not recorded"),
                        ("Commit", art.commit or "not recorded"),
                        ("Fingerprint", art.fingerprint and "sha256 " + art.fingerprint),
-                       ("Content", "%s, %s" % (_plural(art.files, "file"), _size(art.bytes)))):
+                       ("Content", "%s, %s" % (plural(art.files, "file"), size(art.bytes)))):
         page.field(name, text)
+    page.field("Coverage", coverage_line(a))
     page.heading("ENGINES")
     for e in a.engines:
         _engine_detail(page, a, e)
@@ -450,12 +348,18 @@ def technical(a: m.Assessment, style: Style) -> str:
         page.heading("LIMITATIONS")
         for text in a.limitations:
             page.para(text, "- ")
+    if diff or no_diff:
+        page.heading("COMPARED WITH THE PREVIOUS REVIEW")
+        if diff:
+            comparison_section(page, diff)
+        else:
+            page.para(no_diff)
     page.heading("METHOD")
     for text in METHODOLOGY:
         page.para(text, "- ")
     page.heading("RECORD")
     for name, text in (("Assessment", a.id), ("Started", a.started_at),
-                       ("Duration", _duration(a.duration_ms)), ("Cached", "yes" if a.cached else "no"),
+                       ("Duration", duration(a.duration_ms)), ("Cached", "yes" if a.cached else "no"),
                        ("Mode", a.mode), ("GhostScan", a.ghostscan_version or __version__),
                        ("Schema", a.schema_version), ("Policy", a.policy_version),
                        ("AI calls", str(a.llm_calls))):
@@ -463,7 +367,7 @@ def technical(a: m.Assessment, style: Style) -> str:
     return page.done()
 
 
-def _engine_detail(page: _Page, a: m.Assessment, e: m.EngineResult) -> None:
+def _engine_detail(page: Page, a: m.Assessment, e: m.EngineResult) -> None:
     # This level reports whether the engine worked, not what it found.
     icon, color = ("done", "success") if e.status == m.COMPLETED else _engine_state(a, e)[::2]
     page.row(icon, ("%s %s" % (e.name, e.version)).strip(), e.status.replace("_", " "), color)
@@ -474,8 +378,8 @@ def _engine_detail(page: _Page, a: m.Assessment, e: m.EngineResult) -> None:
     field("Capability", e.capability)
     if e.status not in (m.NOT_APPLICABLE, m.UNAVAILABLE, m.SKIPPED, m.PENDING):
         field("Work", "%d of %d applicable files in %s, %s" % (
-            e.files_examined, e.files_applicable, _duration(e.duration_ms),
-            _plural(len(e.findings), "finding")))
+            e.files_examined, e.files_applicable, duration(e.duration_ms),
+            plural(len(e.findings), "finding")))
     field("Note", e.note)
     field("Errors", "; ".join(e.errors))
     field("Limits", " ".join(e.limitations))
@@ -507,7 +411,7 @@ def _meaning(f: m.Finding) -> str:
 
 def explain(a: m.Assessment, query: str, style: Style) -> str:
     """Plain-English explanation from the templates above; no model is involved."""
-    page = _Page(style, SUMMARY_WIDTH)
+    page = Page(style, SUMMARY_WIDTH)
     matches = _match(a, query)
     if not matches:
         _no_match(page, a, query)
@@ -524,12 +428,12 @@ def explain(a: m.Assessment, query: str, style: Style) -> str:
             page.field(name, text, len(indent), 16)
     if len(matches) > MAX_EXPLAINED:
         page.add()
-        page.para("%s also matched. Ask about one by its number." % _plural(
+        page.para("%s also matched. Ask about one by its number." % plural(
             len(matches) - MAX_EXPLAINED, "more finding"))
     return page.done()
 
 
-def _no_match(page: _Page, a: m.Assessment, query: str) -> None:
+def _no_match(page: Page, a: m.Assessment, query: str) -> None:
     page.para('No finding matches "%s".' % clean(query, 80) if query.strip()
               else "Say which finding to explain.")
     _verdict(page, a)
@@ -538,7 +442,7 @@ def _no_match(page: _Page, a: m.Assessment, query: str) -> None:
         for number, f in enumerate(a.findings[:MAX_EXPLAINED], 1):
             _title(page, number, f)
         if len(a.findings) > MAX_EXPLAINED:
-            page.para("%s in the detailed report." % _plural(
+            page.para("%s in the detailed report." % plural(
                 len(a.findings) - MAX_EXPLAINED, "more finding"))
         _ask(page, "explain finding 1")
 
@@ -551,7 +455,7 @@ def _inert(text: str, limit: int) -> str:
                   clean(text, limit).replace("\u2026", "..."))
 
 
-def notice(a: m.Assessment) -> str:
+def notice(a: m.Assessment, diff: Optional[Diff] = None, follow_up: bool = True) -> str:
     """Short form for automatic reviews. Claude Code prefixes every line of a hook
     message with the hook's name, so this stays at a few plain lines."""
     mark = {m.LOW_RISK: "\u2713", m.CAUTION: "!", m.HIGH_RISK: "\u00d7"}.get(a.verdict, "?")
@@ -559,17 +463,24 @@ def notice(a: m.Assessment) -> str:
     wanted = [e for e in a.engines if e.status == m.COMPLETED or e in _incomplete(a)]
     lines = ["GhostScan [%s] %s: %s" % (mark, a.verdict, clean(a.artifact.name, 60)),
              "%s, %d of %d checks completed" % (
-                 _plural(a.artifact.files, "file"), len(ran), len(wanted))]
+                 plural(a.artifact.files, "file"), len(ran), len(wanted))]
     serious = [f for f in a.findings if f.severity in ("critical", "high", "medium")]
     for f in serious[:3]:
         where = " (%s)" % clean(_where(f), 80) if f.path else ""
         lines.append("- %s: %s%s" % (f.severity.upper(), clean(f.title, 110), where))
     if len(serious) > 3:
         lines.append("- and %d more" % (len(serious) - 3))
+    unexpected = [c.name.lower() for c in concerns(a) if c.state == m.UNEXPECTED]
+    if unexpected:
+        lines.append("Unexpected access: %s" % ", ".join(unexpected))
     if a.verdict == m.INCONCLUSIVE:
         lines.append(clean(a.reason, 160))
+    else:
+        lines += [clean(text, 160) for text in coverage_of(a).gaps[:2]]
+    if diff:
+        lines += [clean(text, 200) for text in [change_line(diff)] if text]
     lines.append(clean(a.action, 160))
-    lines.append("Not run, so runtime behavior is unknown. Full report: /ghostscan:report")
+    lines.append("Not run, so runtime behavior is unknown.%s" % (" Full report: /ghostscan:report" if follow_up else ""))
     return "\n".join(lines)
 
 
@@ -578,7 +489,7 @@ def model_context(a: m.Assessment) -> str:
     verdict = a.verdict if a.verdict in m.VERDICTS else m.INCONCLUSIVE
     head = ["Verdict: %s. GhostScan %s assessed %s (%s%s)." % (
         verdict, label(a.ghostscan_version or __version__, 20), label(a.artifact.name, 50),
-        _plural(a.artifact.files, "file"), ", cached result" if a.cached else "")]
+        plural(a.artifact.files, "file"), ", cached result" if a.cached else "")]
     if verdict == m.INCONCLUSIVE and a.reason:
         head.append("Reason: %s" % _inert(a.reason, 140))
     counts = ["%d %s" % (a.counts.get(s, 0), s) for s in m.SEVERITIES if a.counts.get(s)]
@@ -587,6 +498,8 @@ def model_context(a: m.Assessment) -> str:
     gaps = len(_incomplete(a))
     if gaps:
         foot.append("Incomplete checks: %d." % gaps)
+    if any("vulnerabilities" in text for text in coverage_of(a).gaps):
+        foot.append("Known package vulnerabilities were not looked up.")
     foot.append("Runtime behavior was not evaluated.")
     if verdict == m.LOW_RISK:
         foot.append("This is not a guarantee of safety.")
@@ -606,7 +519,7 @@ def _fit(head: List[str], items: List[str], foot: List[str], total: int) -> str:
     """Drop findings from the end until the note fits, and always say how many are missing."""
     while True:
         hidden = total - len(items)
-        more = ["%s not listed here." % _plural(hidden, "more finding")] if hidden else []
+        more = ["%s not listed here." % plural(hidden, "more finding")] if hidden else []
         text = "\n".join(head + items + more + foot)
         if len(text) <= CONTEXT_LIMIT or not items:
             return text

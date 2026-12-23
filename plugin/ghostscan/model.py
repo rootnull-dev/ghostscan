@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Dict, List
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"         # reports can be compared while the first number is the same
 # Bump when a rule, severity or verdict rule changes: it invalidates the cache.
 POLICY_VERSION = "2"
 
@@ -35,6 +35,30 @@ CAUTION = "CAUTION"
 HIGH_RISK = "HIGH RISK"
 # INCONCLUSIVE doubles as the fourth verdict.
 VERDICTS = (LOW_RISK, CAUTION, HIGH_RISK, INCONCLUSIVE)
+
+# What GhostScan did, which is a separate thing from what it thinks.
+REVIEWED = "REVIEW COMPLETED"
+ASKED = "USER APPROVAL REQUESTED"
+PAUSED = "INSTALLATION PAUSED"
+BLOCKED = "INSTALLATION BLOCKED"
+NOTIFIED = "NOTIFICATION ONLY"
+NO_ACTION = "NO ACTION TAKEN"
+TAKEN = {
+    REVIEWED: "Nothing was stopped.",
+    ASKED: "The command could not go on without your answer.",
+    PAUSED: "The command was sent back and did not run.",
+    BLOCKED: "The command did not run.",
+    NOTIFIED: "The command was not stopped.",
+    NO_ACTION: "The command was not stopped.",
+}
+
+# How a possible kind of access looks from the files alone.
+EXPECTED = "EXPECTED"
+REVIEW_REQUIRED = "REVIEW REQUIRED"
+UNEXPECTED = "UNEXPECTED"
+UNKNOWN = "UNKNOWN"
+NOT_ASSESSED = "NOT ASSESSED"
+ACCESS_STATES = (UNEXPECTED, REVIEW_REQUIRED, EXPECTED, UNKNOWN, NOT_ASSESSED)
 
 
 @dataclass
@@ -77,6 +101,17 @@ class EngineResult:
 
 
 @dataclass
+class Capability:
+    """One kind of access the software may need. Read from files, never observed."""
+    id: str
+    name: str
+    state: str = NOT_ASSESSED
+    basis: str = ""           # GhostScan's own words, no file content
+    path: str = ""
+    line: int = 0
+
+
+@dataclass
 class Artifact:
     name: str
     path: str
@@ -86,6 +121,7 @@ class Artifact:
     fingerprint: str = ""     # sha256 over the reviewed content
     files: int = 0
     bytes: int = 0
+    place: str = ""           # the assistant folder it was reviewed for, if any
 
 
 @dataclass
@@ -98,6 +134,10 @@ class Assessment:
     reason: str = ""          # one sentence: why this verdict
     action: str = ""          # one sentence: what to do next
     limitations: List[str] = field(default_factory=list)
+    capabilities: List[Capability] = field(default_factory=list)
+    dependencies: bool = True # does it list packages that could have known problems?
+    unsupported: Dict[str, int] = field(default_factory=dict)   # kind of file: how many not opened
+    taken: str = REVIEWED     # what GhostScan did about it, last time
     partial: bool = False     # something that matters could not be read or checked
     id: str = ""
     started_at: str = ""      # ISO 8601 UTC
@@ -119,8 +159,10 @@ class Assessment:
             return kind(**{k: v for k, v in raw.items() if k in known})
 
         data = dict(data)
+        data.setdefault("taken", "")          # saved before this was recorded, so not known
         data["artifact"] = build(Artifact, data["artifact"])
         data["findings"] = [build(Finding, f) for f in data.get("findings", [])]
+        data["capabilities"] = [build(Capability, c) for c in data.get("capabilities", [])]
         engines = []
         for raw in data.get("engines", []):
             raw = dict(raw)

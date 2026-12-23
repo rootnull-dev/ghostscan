@@ -1,0 +1,37 @@
+name: release draft
+
+# Runs when the owner pushes a version tag. It prepares a draft; a person has to publish it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  draft:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write       # create the draft
+      id-token: write       # short-lived identity for the attestation; no stored signing key
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python scripts/release.py check --tag "$GITHUB_REF_NAME"
+      - run: python scripts/release.py build dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "GhostScan $GITHUB_REF_NAME" --notes-file dist/NOTES.md
+        env:
+          GH_TOKEN: ${{ github.token }}

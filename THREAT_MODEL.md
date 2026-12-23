@@ -45,6 +45,11 @@ code themselves.
   in that moment.
 - **Known vulnerabilities in packages.** GhostScan has no list of its own. That needs OSV-Scanner, with
   online lookups turned on or its offline database present.
+- **Access the files do not show.** The permission review is an inference from code, settings and findings. It can
+  miss access that is hidden or built at run time, so "unknown" is never a pass, and "expected" only means that the
+  project says so openly. It never changes a verdict.
+- **Changes it did not record.** A comparison needs an earlier review of the same folder or repository. File lists are
+  kept for the last three reviews of a folder, and only up to 20,000 files.
 - **Ordinary software bugs.** This is not a code audit.
 - **Checksums beside a file.** An attacker who can replace the file can replace the checksum. A
   match shows an intact download, not a trustworthy author.
@@ -63,10 +68,12 @@ Every inspected byte is hostile.
 | Hide a file | Links inside the folder are read as the file they point to. Dependency folders that the repository itself delivers are read like any other. Folders that cannot be read, or scripts that are too large to read in full, prevent a clean verdict |
 | Exhaust it | Limits on file count, bytes, matches and time. Reaching one is reported and prevents a clean verdict. Automatic reviews and typed commands run in a separate process that is stopped after a fixed time, and that counts as "not reviewed" |
 | Leak secrets through a report | Evidence is redacted and cut before it is stored or shown. Reports are readable only by you |
+| Look like an improvement in an update | A finding counts as resolved only if the same check ran again and read that file. A folder with another repository address is never compared, even with the same name |
+| Pass off a demo as a real result | Demos use their own temporary storage, every result is labeled DEMO, and nothing reaches the history |
 | Break the hook | Errors turn into a visible "not reviewed" and a question, never a silent pass |
 
 If Python itself is missing or the hook times out, Claude Code continues and shows a hook error.
-`/ghostscan:status` confirms that GhostScan is working.
+`/ghostscan:doctor` tests whether GhostScan is working, and says when Claude Code last really ran it.
 
 ## Trust boundary
 The plugin runs with your user permissions, like every Claude Code plugin. It writes only to its

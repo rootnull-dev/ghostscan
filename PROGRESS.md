@@ -1,6 +1,16 @@
 # Progress
 
-Milestone: 0.1.0 local beta. Updated 2026-12-23.
+Milestone: 0.2.0, trust and transparency. Built and tested locally on 2026-12-23. The owner approved the commit
+and push the same day. No release or tag yet.
+
+## 0.2.0 in short
+- Permissions (`capabilities.py`), coverage (`coverage.py`), comparison (`compare.py`), doctor, demo, and the action that was
+  taken (`Assessment.taken`, set by `guard.py`). Pages in `report/trust.py`.
+- Verdict rules did not change, so `POLICY_VERSION` stays 2. `SCHEMA_VERSION` is 1.1; reports from 0.1.0 still open.
+- Doctor says READY only after Claude Code really ran the automatic review with this version.
+- Cost: 50 more characters for Claude when known vulnerabilities were not looked up, about 55 more estimated tokens per
+  session for the three new commands, 1,000 files 0.24 to 0.28 s, 10,000 files 0.71 to 1.04 s.
+- CI, release script and draft-only release workflow exist, but have never run on GitHub.
 
 ## Decisions
 - Standard library only, Python 3.9+: nothing to install beside the plugin. Rich, Typer, Pydantic,
@@ -38,7 +48,9 @@ Milestone: 0.1.0 local beta. Updated 2026-12-23.
   installs through Claude Code, not PyPI, so nothing has to be renamed.
 
 ## Done and tested (2026-12-23, macOS arm64)
-- 317 tests in seven files, Python 3.12. The plugin compiles on the system's Python 3.9.
+- 379 tests in ten files on Python 3.9, 3.10, 3.11, 3.12 and 3.13.
+- 0.2.0 in live Claude Code: automatic review before a command and after a clone, and the typed commands
+  doctor, demo and diff.
 - Live Claude Code 2.1.346: typed commands cost 0 turns; a combined clone and install was stopped,
   split, and the clone reported HIGH RISK; `curl | sh` was stopped; a commit message that mentions
   installs was left alone.
@@ -51,16 +63,16 @@ Milestone: 0.1.0 local beta. Updated 2026-12-23.
 - False alarms: 341 everyday commands and about 25 honest folders. Of 89 installed skills reviewed as if
   they were being copied in, 87 were LOW, one CAUTION (it does read browser cookies) and one INCONCLUSIVE
   (it ships `node_modules`).
-- 1.5 million random commands, many with copies into skill folders: no crash, slowest 48 ms.
+- 1.47 million random commands, many with copies into skill folders: no crash, slowest 124 ms with three runs at once.
 - Benchmark: see README.
 
 ## Not tested
-- Linux, Windows and a real PowerShell.
+- Linux, Intel Macs, Windows and a real PowerShell. CI will cover the first two and try Windows after the first push.
 - Zip bombs (archives are never opened), and two hooks of one session writing their notes at the same
   moment. The likely cost there is one repeated question.
 
 ## Next
-- Try it on Linux and Windows.
+- Read the first CI results, above all Windows, and correct the README if a system fails.
 - A square icon for the plugin directory (optional; the logo itself stays as it is).
 
 ## Needs the owner

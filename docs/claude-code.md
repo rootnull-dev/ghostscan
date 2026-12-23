@@ -11,6 +11,7 @@ session here, not only read.
 | `PostToolUse` hook, `systemMessage` | Shows the user the report after a clone | No |
 | `PostToolUseFailure` hook | Same review when a clone worked but a later part of the command failed. Tested: `PostToolUse` does not fire then | No |
 | `additionalContext` | Tells Claude the result in under 900 characters | Yes |
+| `disable-model-invocation: true` | On every typed-only skill, so Claude cannot start them by itself | Short description at most |
 | `userConfig` | Settings, shown in `/config` | No |
 | Skills `scan` and `report` | Natural-language requests | Description always, body when used |
 

@@ -5,8 +5,8 @@ Nothing here exists yet.
 **Next**
 - Look inside downloaded packages (`npm pack`, `pip download`) before an install, with consent.
 - Look-alike package names.
-- Signed releases and a published checksum.
-- Windows and Linux test runs in CI.
+- Windows and PowerShell beyond a trial run in CI.
+- Look up known vulnerabilities without a separate scanner, with consent.
 
 **Later**
 - Adapters for ClamAV, Syft, Cosign and OpenSSF Scorecard.

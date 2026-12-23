@@ -111,6 +111,9 @@ def _limitations(a: m.Assessment, tree: Tree) -> List[str]:
     if tree.unreadable:
         out.append("%d file%s or folder%s could not be read." % (
             len(tree.unreadable), _s(tree.unreadable), _s(tree.unreadable)))
+    if a.unsupported:
+        out.append("Not opened: %s." % ", ".join(
+            "%d %s%s" % (n, kind, "" if n == 1 else "s") for kind, n in sorted(a.unsupported.items())))
     big = sum(1 for f in tree.files if f.truncated and not f.binary)
     if big:
         out.append("%d large text file%s only partly inspected." % (
@@ -118,7 +121,7 @@ def _limitations(a: m.Assessment, tree: Tree) -> List[str]:
     for e in a.engines:
         if e.status in (m.FAILED, m.INCONCLUSIVE):
             out.append("%s did not finish." % e.name)
-    if not any(e.status == m.COMPLETED and "advisor" in e.capability.lower() for e in a.engines) \
+    if a.dependencies and not any(e.status == m.COMPLETED and "advisor" in e.capability.lower() for e in a.engines) \
             and any(t in a.artifact.types for t in ("python", "javascript", "rust", "go", "ruby", "php", "java")):
         out.append("Dependencies were not compared with known security advisories.")
     return out

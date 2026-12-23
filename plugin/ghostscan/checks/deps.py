@@ -694,6 +694,7 @@ class DependencyCheck(Engine):
                 continue
             deps = [d for d in deps if not d.local]
             declared += len(deps)
+            ctx.packages.update(d.name for d in deps)
             usual += sum(1 for d in deps if d.source is None or d.source.kind == "alias")
         if declared:
             result.note = "%d declared package%s, %d from public registries" % (

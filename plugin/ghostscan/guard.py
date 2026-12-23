@@ -115,7 +115,9 @@ class Guard:
         self.store = Store(data_dir())
         self.session_id = str(data.get("session_id", ""))
         self.note = self.store.session(self.session_id)
+        self.store.record(str(data.get("hook_event_name", "")))
         self.messages: List[str] = []
+        self.reviewed: List[Any] = []       # what this event reviewed, to record what was done about it
         self.context: List[str] = []
         self.deadline = time.monotonic() + BUDGET
 
@@ -138,15 +140,23 @@ class Guard:
         if key in self.note["seen"]:
             return
         self.note["seen"].append(key)
-        self.messages.append(notice(a))
+        self.messages.append(notice(a, None if a.cached else self._difference(a)))
         if self.settings.mode != "local":
             self.context.append(model_context(a))
+
+    def _difference(self, a):
+        from .compare import between
+        try:
+            return between(self.store, a, nearest=True)[0]
+        except Exception:        # an extra line about the past must never cost the review itself
+            return None
 
     # -- before the command runs ------------------------------------------------
     def before(self, actions: List[Action]) -> Dict[str, Any]:
         from . import model as m
         rank = {"": 0, "ask": 1, "deny": 2}
         decision, reasons = "", []
+        blocked = False
 
         def want(level: str, reason: str) -> None:
             nonlocal decision
@@ -205,6 +215,9 @@ class Guard:
                     continue
                 key = _concern(a, path)
                 self.tell(a, key)
+                self.reviewed.append(a)
+                a.taken = m.REVIEWED if a.verdict == m.LOW_RISK else \
+                    m.NO_ACTION if key in self.note["ok"] or _empty(path) else m.NOTIFIED
                 if a.verdict == m.HIGH_RISK:
                     level = {"notify": "", "ask": "ask", "strict": "deny"}[mode]
                 elif a.verdict == m.LOW_RISK or key in self.note["ok"] or _empty(path):
@@ -213,6 +226,7 @@ class Guard:
                     level = "" if mode == "notify" else "ask"
                 if level:
                     want(level, _gate_text(a))
+                    blocked = blocked or level == "deny"
                     if level == "ask":
                         asked.append(key)
         if asked:
@@ -221,11 +235,19 @@ class Guard:
         if clones:                     # the folder is resolved now; later the cwd may differ
             self.note["clones"][use] = clones
         out: Dict[str, Any] = {}
+        # One command, one outcome: what stops it stops every folder in it.
+        taken = {"deny": m.BLOCKED if blocked else m.PAUSED, "ask": m.ASKED, "": ""}[decision]
+        for a in self.reviewed:
+            a.taken = taken or a.taken
+        if decision == "deny":
+            reasons.append("Action: %s. %s" % (taken, m.TAKEN[taken]))
         if decision:
             out["hookSpecificOutput"] = {
                 "hookEventName": "PreToolUse", "permissionDecision": decision,
                 "permissionDecisionReason": "GhostScan: " + "\n\n".join(reasons)}
-        return self._finish(out, "PreToolUse")
+        order = (m.NOTIFIED, m.NO_ACTION, m.REVIEWED)
+        return self._finish(out, "PreToolUse", taken or min(
+            [a.taken for a in self.reviewed] or [m.NOTIFIED], key=order.index))
 
     def _unseen(self, action: Action, level: str, want, text: str) -> None:
         if self.settings.response == "notify":
@@ -240,6 +262,7 @@ class Guard:
 
     # -- after the command ran ----------------------------------------------------
     def after(self, actions: List[Action]) -> Dict[str, Any]:
+        from . import model as m
         event = str(self.data.get("hook_event_name"))
         use = str(self.data.get("tool_use_id", ""))
         approved = self.note["asked"].pop(use, [])
@@ -254,7 +277,7 @@ class Guard:
                 self.data["tool_input"].get("run_in_background") or any(a.kind == CLONE and a.fresh for a in actions)):
             self.messages.append("GhostScan [?] Not reviewed: the clone runs in the background. Review the "
                                  "folder with /ghostscan when it has finished.")
-            return self._finish({}, event)
+            return self._finish({}, event, m.NOTIFIED)
         there = [p for p in dict.fromkeys(clones) if p and os.path.exists(p)]
         if event == "PostToolUse" and clones and not there and all(clones):
             self.messages.append("GhostScan [?] Not reviewed: %s was not there after the command "
@@ -263,16 +286,24 @@ class Guard:
             a = self.review(path, (house(path) or ("", ""))[1]) if path else None
             if a is not None:
                 self.tell(a, _concern(a, path))
+                self.reviewed.append(a)
             else:
                 self.messages.append("GhostScan [?] Not reviewed: %s. Review it with /ghostscan "
                                      "followed by the folder." % (
                                          _name(path) + " (the time ran out)" if path else
                                          "this clone went to a folder GhostScan could not work out"))
-        return self._finish({}, event)
+        return self._finish({}, event, m.REVIEWED if self.reviewed else m.NOTIFIED)
 
-    def _finish(self, out: Dict[str, Any], event: str) -> Dict[str, Any]:
+    def _finish(self, out: Dict[str, Any], event: str, taken: str) -> Dict[str, Any]:
+        from . import model as m
+        for a in self.reviewed:
+            try:
+                self.store.mark(a, a.taken)
+            except OSError:
+                pass      # only the history is affected
         if self.messages:
-            out["systemMessage"] = "\n\n".join(self.messages)[:9500]
+            out["systemMessage"] = "%s\nAction: %s. %s" % (
+                "\n\n".join(self.messages)[:9300], taken, m.TAKEN[taken])
         if self.context:
             specific = out.setdefault("hookSpecificOutput", {"hookEventName": event})
             specific["additionalContext"] = "\n".join(self.context)[:4000]
@@ -301,7 +332,8 @@ def _gate_text(a) -> str:
 
 # -- typed commands, answered without a model request ---------------------------
 _COMMANDS = {"ghostscan": "scan", "scan": "scan", "report": "report", "history": "history",
-             "status": "status", "settings": "settings", "help": "help"}
+             "status": "status", "settings": "settings", "help": "help",
+             "diff": "diff", "doctor": "doctor", "demo": "demo"}
 
 
 def answer(data: Dict[str, Any], env) -> Dict[str, Any]:
@@ -320,7 +352,9 @@ def answer(data: Dict[str, Any], env) -> Dict[str, Any]:
         args = str(data.get("command_args", "")).split()
     if command == "scan" and any(URL.search(a) or re.match(r"^(?:www\.)?github\.com/", a) for a in args):
         return {}             # needs a download, which the skill walks Claude through
+    from .cache import Store, data_dir
     from .cli import run_text
+    Store(data_dir()).record("UserPromptExpansion")
     text = run_text([command] + args, str(data.get("cwd") or "."), env)
     return {"decision": "block", "reason": text[:9500],
             "hookSpecificOutput": {"hookEventName": "UserPromptExpansion",

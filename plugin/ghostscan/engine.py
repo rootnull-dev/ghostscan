@@ -6,7 +6,7 @@ import os
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, Iterable, List, Optional, Tuple
+from typing import Callable, Iterable, List, Optional, Set, Tuple
 
 from . import __version__, model as m
 from .sanitize import clean, redact, visible
@@ -28,6 +28,7 @@ class Context:
         self.types = classify(tree)
         self.options = options
         self.deadline = deadline
+        self.packages: Set[str] = set()     # declared dependencies, filled in by the dependency check
 
     def expired(self) -> bool:
         return time.monotonic() > self.deadline
@@ -122,7 +123,11 @@ def _scrub(f: m.Finding, engine: Engine) -> None:
 
 
 def assess(target: str, engines: Iterable[Engine], options: Optional[Options] = None,
-           progress: Optional[Progress] = None, tree: Optional[Tree] = None) -> m.Assessment:
+           progress: Optional[Progress] = None, tree: Optional[Tree] = None,
+           packages: Optional[Set[str]] = None) -> m.Assessment:
+    """`packages`, if given, is filled with the names of the declared dependencies."""
+    from .capabilities import summarize
+    from .coverage import needs_packages, unsupported
     from .policy import conclude
 
     options = options or Options()
@@ -131,6 +136,7 @@ def assess(target: str, engines: Iterable[Engine], options: Optional[Options] = 
     deadline = start + options.budget
     tree = tree or Tree(target, deadline)
     ctx = Context(tree, options, deadline)
+    ctx.packages = packages if packages is not None else set()
     engines = list(engines)
     done = [0]
 
@@ -153,15 +159,19 @@ def assess(target: str, engines: Iterable[Engine], options: Optional[Options] = 
     artifact = m.Artifact(
         name=clean(name, 80), path=visible(redact(tree.root)), types=ctx.types,
         source=clean(tree.git_origin(), 200), commit=tree.git_commit(),
-        fingerprint=tree.fingerprint, files=len(tree.files), bytes=tree.total_bytes)
+        fingerprint=tree.fingerprint, files=len(tree.files), bytes=tree.total_bytes,
+        place=clean(tree.place, 200))
     assessment = m.Assessment(
         artifact=artifact, engines=results, id=uuid.uuid4().hex[:12], started_at=started_at,
         mode=options.mode, ghostscan_version=__version__)
+    assessment.unsupported = unsupported(tree)
+    assessment.dependencies = bool(ctx.packages) or needs_packages(tree)
     # What an engine hit in this artifact, as opposed to the limits it always has.
     always = {e.id: e.limitations for e in engines}
     core = {e.id for e in engines if e.core}
     gaps = [text for r in results if r.id in core
             for text in r.limitations if text not in always.get(r.id, ())]
     conclude(assessment, tree, core, gaps)
+    summarize(assessment, ctx)
     assessment.duration_ms = int((time.monotonic() - start) * 1000)
     return assessment

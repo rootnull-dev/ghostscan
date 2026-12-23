@@ -5,6 +5,7 @@ try the plugin.
 
 ```
 uv run --no-project --with pytest --python 3.12 pytest -q
+python3 scripts/release.py check
 claude plugin validate ./plugin --strict
 claude --plugin-dir ./plugin
 ```

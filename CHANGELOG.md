@@ -1,6 +1,27 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.2.0 (unreleased)
+
+Trust and transparency: what the software could reach, what was checked, what changed, and what GhostScan did.
+
+- **Permissions.** Reports show eight kinds of access, such as network, passwords and administrator rights, each as
+  expected, review required, unexpected, unknown or not assessed. Read from the files, never observed.
+- **Coverage.** Reports count the built-in checks that apply and finished, name optional scanners that were used,
+  missing or not needed, and say what that leaves open. Coverage is kept apart from the verdict.
+- **Comparison.** `/ghostscan:diff` compares a folder with its previous review: files, packages, findings, access
+  and checks. Findings that were not checked again are never called resolved, and changes caused by an update of
+  GhostScan or a scanner are listed separately.
+- **Action taken.** Every automatic review states what GhostScan did, separately from the verdict.
+- `/ghostscan:doctor` tests GhostScan itself and says what is set up, what passed a test, and what Claude Code
+  really ran.
+- `/ghostscan:demo` shows made-up examples of all four verdicts.
+- `/ghostscan:report permissions` and `/ghostscan:report coverage`.
+- `/ghostscan:report` now opens the review that was shown last, also when it came from the cache.
+- Tests on Linux, macOS and, as a trial, Windows; a release script with a reproducible zip and checksums.
+
+Saved reviews from 0.1.0 still open. The first review of each folder after the update is a new one.
+
+## 0.1.0
 
 First local beta.
 

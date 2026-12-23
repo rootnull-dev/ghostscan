@@ -1,6 +1,6 @@
 # Security policy
 
-Supported: the latest 0.1.x release.
+Supported: the latest 0.2.x version.
 
 Please report a way to make GhostScan run inspected code, leak data, mislead Claude or hide a
 finding **privately**, through GitHub's "Report a vulnerability" button on this repository

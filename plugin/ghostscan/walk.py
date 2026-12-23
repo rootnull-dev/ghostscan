@@ -54,7 +54,7 @@ _INSTALLED = {"node_modules", ".venv", "venv", "Pods"}
 
 
 class Entry:
-    __slots__ = ("rel", "path", "size", "executable", "binary", "magic", "low_weight", "runs", "_data")
+    __slots__ = ("rel", "path", "size", "executable", "binary", "magic", "low_weight", "runs", "digest", "_data")
 
     def __init__(self, rel: str, path: str, size: int, executable: bool):
         self.rel = rel                # always "/" separated
@@ -66,6 +66,7 @@ class Entry:
         # Docs, tests and samples: patterns here are usually talked about, not run.
         self.low_weight = bool(_LOW_WEIGHT.search(rel))
         self.runs = bool(_RUNS.search(rel))
+        self.digest = ""              # of the content; "" when it was not read to the end
         self._data: Optional[bytes] = None
 
     @property
@@ -255,14 +256,17 @@ class Tree:
             digest.update(("%s\0%d\0%d\0" % (entry.rel, entry.size, entry.executable))
                           .encode("utf-8", "surrogateescape"))
             try:
+                own = hashlib.sha256()
                 with open(entry.path, "rb") as handle:
                     head = handle.read(entry.limit)
-                    digest.update(head)
+                    own.update(head)
                     if hashed > MAX_HASHED:         # still read, but no longer hashed to the end
                         self.cacheable = False
                     elif entry.size > entry.limit:
                         for chunk in iter(lambda: handle.read(1 << 20), b""):
-                            digest.update(chunk)
+                            own.update(chunk)
+                digest.update(own.digest())
+                entry.digest = own.hexdigest()[:16] if self.cacheable else ""
             except OSError:
                 self.unreadable.append(entry.rel)
                 self.cacheable = False
