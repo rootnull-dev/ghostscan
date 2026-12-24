@@ -91,7 +91,7 @@ class OsvScanner(ExternalEngine):
         elif missing:
             self.incomplete(result, "OSV-Scanner had no advisory data for: %s." % ", ".join(missing))
         elif not result.files_applicable:
-            result.status, result.note = m.SKIPPED, "found no dependency list it can read"
+            result.status, result.cause, result.note = m.SKIPPED, m.NOTHING_TO_READ, "found no dependency list it can read"
         if unreadable:
             self.incomplete(result, "OSV-Scanner could not read %d dependency file%s." % (
                 unreadable, "" if unreadable == 1 else "s"))

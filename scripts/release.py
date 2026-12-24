@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks and packs a release. It never uploads, tags or signs anything.
 
-    python3 scripts/release.py check [--tag v0.2.0]    is everything consistent?
+    python3 scripts/release.py check [--tag v0.3.0]    is everything consistent?
     python3 scripts/release.py build DIR               the zip, SHA256SUMS and release notes
 
 The same files always give the same zip, byte for byte, so anyone can rebuild it and compare.

@@ -59,7 +59,7 @@ class ModelScan(ExternalEngine):
         if any(f.rule == "modelscan:unreadable" for f in result.findings):
             self.incomplete(result, "ModelScan could not read every model file.")
         elif not names and not result.findings:
-            result.status, result.note = m.SKIPPED, "found no model file in a format it reads"
+            result.status, result.cause, result.note = m.SKIPPED, m.NOTHING_TO_READ, "found no model file in a format it reads"
 
     @staticmethod
     def parse(raw: str, root: str) -> List[m.Finding]:

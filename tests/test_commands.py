@@ -106,24 +106,24 @@ class Commands(unittest.TestCase):
     def test_demo_shows_all_four_verdicts_and_leaves_no_trace(self):
         text = self.run_text("demo")
         for verdict in m.VERDICTS:
-            self.assertEqual(text.count("] %s: DEMO " % verdict), 1)
+            self.assertEqual(text.count("GhostScan / %s: DEMO " % verdict), 1)
         self.assertTrue(text.startswith("DEMO."))
         self.assertNotIn("/ghostscan:report", text)          # that would open the user's own last review
         self.assertEqual(self.store.history(), [])
         self.assertFalse(os.path.isdir(os.path.join(self.store.root, "reports")))
 
-    def test_marks_survive_a_console_without_them(self):
+    def test_verdicts_survive_a_console_without_unicode(self):
         raw = io.BytesIO()
         with contextlib.redirect_stdout(io.TextIOWrapper(raw, encoding="cp1252")) as out:
             main(["demo", "--data-dir", self.store.root])
             out.flush()
             text = raw.getvalue().decode("cp1252")
-        for words in ("[+] LOW OBSERVED RISK", "[!] CAUTION", "[x] HIGH RISK", "[?] INCONCLUSIVE"):
+        for words in m.VERDICTS:
             self.assertIn(words, text)
 
     def test_one_demo_is_a_full_report(self):
         text = self.run_text("demo", "HIGH")
-        self.assertIn("VERDICT: HIGH RISK", text)
+        self.assertIn("GhostScan / HIGH RISK", text)
         self.assertIn("DEMO super-seo-skill", text)
         self.assertNotIn("Ask: ", text)
         self.assertIn("Choose one of", self.run_text("demo", "\x1b[2Jnope"))
@@ -225,8 +225,8 @@ class Commands(unittest.TestCase):
 
     def test_report_pages(self):
         self.run_text("scan", self.folder(), "--builtin-only")
-        self.assertIn("PERMISSION REVIEW", self.run_text("report", "permissions"))
-        self.assertIn("ASSESSMENT COVERAGE", self.run_text("report", "coverage"))
+        self.assertIn("GhostScan / PERMISSIONS", self.run_text("report", "permissions"))
+        self.assertIn("GhostScan / COVERAGE", self.run_text("report", "coverage"))
         self.assertIn("COMPARED WITH THE PREVIOUS REVIEW", self.run_text("report", "technical"))
 
     def test_local_mode_keeps_new_pages_from_the_model(self):

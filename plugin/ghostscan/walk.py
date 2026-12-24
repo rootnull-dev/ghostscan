@@ -102,6 +102,7 @@ class Tree:
 
     def __init__(self, root: str, deadline: float = float("inf"), place: str = ""):
         self.root = os.path.realpath(root)
+        self.shown = ""                     # the archive this was unpacked from, if any
         self.place = place                  # "" or the assistant folder it is about to be put in
         self.single_file = os.path.isfile(self.root)
         self.base = os.path.dirname(self.root) if self.single_file else self.root
@@ -309,6 +310,14 @@ class Tree:
 
     def get(self, rel: str) -> Optional[Entry]:
         return self.by_rel.get(rel)
+
+    def root_entry(self, rel: str) -> Optional[Entry]:
+        """A file at the top, also when an archive or a download wraps everything in one folder."""
+        if rel in self.by_rel:
+            return self.by_rel[rel]
+        tops = {f.rel.split("/", 1)[0] for f in self.files if "/" in f.rel}
+        loose = any("/" not in f.rel for f in self.files)
+        return self.by_rel.get("%s/%s" % (tops.pop(), rel)) if len(tops) == 1 and not loose else None
 
     def text_files(self) -> Iterator[Entry]:
         return (f for f in self.files if not f.binary)

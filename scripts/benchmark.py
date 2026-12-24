@@ -17,6 +17,7 @@ import time
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ENTRY = os.path.join(ROOT, "plugin", "scripts", "ghostscan.py")
 SIZES = (10, 100, 1000, 10000)
+COLLECTIONS = (5, 100)
 
 PY = '''"""Module {n}."""
 import os
@@ -82,6 +83,33 @@ def main():
                 print("| %d | %.2f s | %.2f s | %d characters | %d |" % (
                     size, statistics.median(t for t, _ in first) / 1000, cached / 1000,
                     len(context), a["llm_calls"]))
+        with tempfile.TemporaryDirectory() as tree:
+            build(tree, 1000)
+            help_ = statistics.median(run(["help"], env=env)[0] for _ in range(9))
+            a = json.loads(run(["scan", tree, "--builtin-only", "--json", "--fresh"], env=env)[1])
+            sizes = [len(run(["report"] + words, env=env)[1]) for words in ([], ["detailed"], ["technical"])]
+            saved = os.path.getsize(os.path.join(home, "reports", max(
+                os.listdir(os.path.join(home, "reports")), key=lambda n: os.path.getmtime(os.path.join(home, "reports", n)))))
+            print("\nStarting GhostScan and printing help: %.0f ms" % help_)
+            print("Report for 1000 clean files: %d characters, detailed %d, technical %d, saved file %.1f KB" % (
+                sizes[0], sizes[1], sizes[2], saved / 1000))
+            engines = [e for e in a["engines"] if e["external"] and e["status"] != "NOT APPLICABLE"]
+            print("Optional engines on this computer: %s" % (", ".join(e["name"] for e in engines if e["version"]) or "none, so their time was not measured"))
+        print("\n| Collection | First review | Again, from saved results | Text sent to Claude |")
+        print("| ---: | ---: | ---: | ---: |")
+        for count in COLLECTIONS:
+            with tempfile.TemporaryDirectory() as tree:
+                for n in range(count):
+                    os.makedirs(os.path.join(tree, "skill-%d" % n))
+                    with open(os.path.join(tree, "skill-%d" % n, "SKILL.md"), "w") as out:
+                        out.write("---\nname: skill-%d\ndescription: Sums numbers.\n---\nAdd the numbers.\n" % n)
+                    with open(os.path.join(tree, "skill-%d" % n, "run.py"), "w") as out:
+                        out.write(PY.format(n=n))
+                first, again = (run(["collection", tree], env=env)[0] / 1000 for _ in range(2))
+                context = run(["collection", tree, "--for-claude"], env=env)[1].strip()
+                print("| %d skills | %.2f s | %.2f s | %d characters |" % (count, first, again, len(context)))
+        full = statistics.median(run(["hook"], quiet, env)[0] for _ in range(15))
+        print("\nOne hook call with %d saved reviews: %.0f ms" % (len(os.listdir(os.path.join(home, "reports"))), full))
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     print("\nPeak memory of the largest run: %.0f MB" % (
         peak / (1 << 20) if platform.system() == "Darwin" else peak / 1024))

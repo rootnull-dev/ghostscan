@@ -12,7 +12,7 @@ claude plugin install ghostscan@ghostscan
 
 Needs Python 3.9 or newer. Type `/ghostscan:doctor` to test that it works, `/ghostscan:demo` for
 made-up examples, `/ghostscan` followed by a folder to review one, `/ghostscan:diff` to see what changed since the
-last review, and `/ghostscan:help` for everything else.
+last review, `/ghostscan:collection` for a folder of skills, and `/ghostscan:help` for everything else.
 
 It runs one Python script as a hook around shell commands, and writes only to its own data folder. It can
 ask or block, never approve. A low-risk result is not a guarantee of safety.

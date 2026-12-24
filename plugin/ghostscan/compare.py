@@ -170,6 +170,9 @@ def compare(old: m.Assessment, new: m.Assessment, before: Optional[Dict[str, Any
         setattr(diff, name, _grouped(found))
 
     states = {c.id: c.state for c in old.capabilities}
+    if states and new.capabilities and set(states) != {c.id for c in new.capabilities}:
+        states = {}             # grouped differently, so a difference would say nothing about the project
+        diff.notes.append("The earlier review sorted permissions differently, so they were not compared.")
     diff.access = [(c.name, states[c.id], c.state) for c in new.capabilities
                    if c.id in states and states[c.id] != c.state]
     if new.capabilities and not old.capabilities:

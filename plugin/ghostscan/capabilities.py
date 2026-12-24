@@ -15,36 +15,40 @@ from typing import Dict, List, Optional, Tuple
 from . import model as m
 from .walk import Tree
 
-NAMES = (
-    ("files", "Project files"),
-    ("network", "External network"),
-    ("environment", "Environment variables"),
-    ("sensitive", "Sensitive information"),
-    ("changes", "File modification"),
-    ("install", "Software installation"),
-    ("elevated", "Elevated privileges"),
-    ("background", "Background activity"),
+# (id, name, the signals it is made of)
+GROUPS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
+    ("files", "Files and folders", ("read", "changes")),
+    ("network", "Internet access", ("network",)),
+    ("services", "External services", ("services",)),
+    ("system", "System changes", ("elevated",)),
+    ("background", "Background activity", ("background",)),
+    ("account", "Account-related access", ("sensitive", "environment")),
+    ("install", "Installation permissions", ("install",)),
+    ("assistant", "AI assistant permissions", ("assistant",)),
 )
+NAMES = tuple((key, name) for key, name, _signals in GROUPS)
 MEANS = {
-    "files": "Reading the files in the folder where you use it.",
-    "network": "Connecting to other computers over the internet.",
-    "environment": "Reading settings that programs share, which can include keys.",
-    "sensitive": "Reaching passwords, keys, logins or cookies.",
-    "changes": "Creating, changing or deleting files.",
-    "install": "Installing or downloading other software.",
-    "elevated": "Acting as an administrator or switching off a protection.",
-    "background": "Starting by itself or continuing to run.",
+    "files": "It could read, change or delete documents and code you can open.",
+    "network": "It could send information out or bring new content in.",
+    "services": "It could pass what you work on to another company or tool.",
+    "system": "It could change how your computer works or switch off a protection.",
+    "background": "It could keep running or start again when you are not using it.",
+    "account": "It could reach the passwords, keys or logins that protect your accounts.",
+    "install": "It could add more software that nobody has reviewed yet.",
+    "assistant": "It could change what your AI assistant does, or let it act without asking you.",
 }
 
-# Which findings speak about which access. Topics are documented in ARCHITECTURE.md.
+# Which findings speak about which signal. Topics are documented in ARCHITECTURE.md.
 _TOPICS: Dict[str, Tuple[str, ...]] = {
     "download-exec": ("network", "install"), "install-script": ("install",), "dependency-source": ("install",),
-    "known-malware": ("install",), "mcp-unpinned": ("install",), "mcp-insecure-url": ("network",),
+    "known-malware": ("install",), "mcp-unpinned": ("install", "services"), "mcp-insecure-url": ("network", "services"),
     "exfiltration": ("network", "sensitive"), "credential-access": ("sensitive",),
     "reverse-shell": ("network", "elevated"), "miner": ("network", "background"),
-    "persistence": ("background",), "agent-hook": ("background",), "git-config-exec": ("background",),
-    "security-bypass": ("elevated",), "agent-permissions": ("changes",),
+    "persistence": ("background",), "agent-hook": ("background", "assistant"), "git-config-exec": ("background",),
+    "security-bypass": ("elevated",), "agent-permissions": ("changes", "assistant"),
+    "prompt-injection": ("assistant",), "hidden-text": ("assistant",),
 }
+_GROUP_OF = {signal: key for key, _name, signals in GROUPS for signal in signals}
 MAX_CODE = 40_000_000           # bytes of code searched for signs; a fixed size keeps results repeatable
 
 
@@ -105,12 +109,13 @@ _SIGNS: Dict[str, Tuple[Tuple[bytes, ...], "re.Pattern[str]", "re.Pattern[str]",
         "Code here can keep something running or start it later."),
 }
 _NO_SIGN = "No sign of it in the files that were read."
-_TOOLS = {"files": ("Read", "Grep", "Glob", "LS"), "changes": ("Write", "Edit", "MultiEdit", "NotebookEdit"),
-          "network": ("WebFetch", "WebSearch")}
+_TOOLS = {"read": ("Read", "Grep", "Glob", "LS"), "changes": ("Write", "Edit", "MultiEdit", "NotebookEdit"),
+          "network": ("WebFetch", "WebSearch"), "assistant": ("Bash", "Task", "Agent")}
 _TOOL_LIST = re.compile(r"(?mi)^(?:allowed-tools|allowedTools|tools)\s*:([^\n]*(?:\n[ \t]+[^\n]*|\n-[^\n]*){0,200})")
 _ENV_SAMPLE = re.compile(r"(?:^|/)\.?env[\w.-]*\.(?:example|sample|template)$|(?:^|/)(?:example|sample)\.env$", re.I)
 
 Evidence = Tuple[str, str, int]         # basis, path, line
+_WORST = {state: rank for rank, state in enumerate(m.ACCESS_STATES)}
 
 
 def summarize(a: m.Assessment, ctx) -> None:
@@ -121,31 +126,34 @@ def summarize(a: m.Assessment, ctx) -> None:
     looked = bool(tree.files) and not tree.truncated and "ghost.code" in finished
     signs, capped = _signs(tree) if looked else ({}, False)
     declared = _declared(ctx)
-    a.capabilities = [_judge(key, name, a, tree, signs, declared, looked, capped) for key, name in NAMES]
+    a.capabilities = [min((_judge(signal, key, name, a, tree, signs, declared, looked, capped) for signal in signals),
+                          key=lambda c: _WORST[c.state]) for key, name, signals in GROUPS]
 
 
-def _judge(key: str, name: str, a: m.Assessment, tree: Tree, signs: Dict[str, Evidence],
+def _judge(key: str, group: str, name: str, a: m.Assessment, tree: Tree, signs: Dict[str, Evidence],
            declared: Dict[str, Evidence], looked: bool, capped: bool) -> m.Capability:
-    def result(state: str, evidence: Evidence) -> m.Capability:
+    def result(state: str, evidence: Evidence, kind: str = m.NOTHING) -> m.Capability:
         from .sanitize import clean, redact, visible
         basis, path, line = evidence
-        return m.Capability(key, name, state, clean(basis, 200), visible(redact(path)), line)
+        return m.Capability(group, name, state, clean(basis, 200), visible(redact(path)), line, kind)
 
     found = [f for f in a.findings if key in _TOPICS.get(f.topic, ()) and f.severity != "info"]
     for f in found:                          # sorted, most serious first
+        # High confidence means a parsed setting; anything else is a pattern in the text.
+        kind = m.CONFIGURED if f.confidence == "high" else m.REFERENCE
         if f.severity in ("critical", "high") and f.confidence != "low":
-            return result(m.UNEXPECTED, ("%s." % f.title, f.path, f.line))
+            return result(m.UNEXPECTED, ("%s." % f.title, f.path, f.line), kind)
         entry = tree.get(f.path)
         if f.severity != "low" or entry is None or not _aside(entry):     # not a test or sample
-            return result(m.REVIEW_REQUIRED, ("%s." % f.title, f.path, f.line))
+            return result(m.REVIEW_REQUIRED, ("%s." % f.title, f.path, f.line), kind)
     if key in declared:
-        return result(m.EXPECTED, declared[key])
+        return result(m.EXPECTED, declared[key], m.CONFIGURED if key == "services" else m.DECLARED)
     if key in signs:
-        return result(m.REVIEW_REQUIRED, signs[key])
+        return result(m.REVIEW_REQUIRED, signs[key], m.REFERENCE)
     if not looked:
         return result(m.NOT_ASSESSED, ("There was nothing to read." if not tree.files else
                                        "The check that looks for this did not finish.", "", 0))
-    if key == "files":
+    if key == "read":
         return result(m.UNKNOWN, ("A program you run can read the same files as you.", "", 0))
     return result(m.UNKNOWN, ("No sign of it in the first 40 MB of code." if capped else _NO_SIGN, "", 0))
 
@@ -216,7 +224,7 @@ def _declared(ctx) -> Dict[str, Evidence]:
             text = _front_matter(tree.text(entry)[:20_000])
             listed = _TOOL_LIST.search(text)
             if skill:
-                out.setdefault("files", ("An AI skill works on the files you use it with.", entry.rel, 0))
+                out.setdefault("read", ("An AI skill works on the files you use it with.", entry.rel, 0))
             if listed:
                 line = text.count("\n", 0, listed.start()) + 1
                 for key, tools in _TOOLS.items():
@@ -231,6 +239,7 @@ def _declared(ctx) -> Dict[str, Evidence]:
             except ValueError:
                 continue
             for config in maps:
+                out.setdefault("services", ("The project sets up a tool server (MCP) for your assistant.", entry.rel, 0))
                 url = next((config[k] for k in ("url", "serverUrl", "httpUrl") if isinstance(config.get(k), str)), "")
                 if url and host_kind(host_of(url)) != "local":
                     out.setdefault("network", ("The project connects to an MCP server.", entry.rel, 0))
@@ -244,6 +253,6 @@ def _declared(ctx) -> Dict[str, Evidence]:
 
 def concerns(a: m.Assessment) -> List[m.Capability]:
     """What belongs in a short report: serious evidence, or a finding that already asks for a look."""
-    noted = {key for f in a.findings if f.severity in ("critical", "high", "medium")
+    noted = {_GROUP_OF[key] for f in a.findings if f.severity in ("critical", "high", "medium")
              for key in _TOPICS.get(f.topic, ())}
     return [c for c in a.capabilities if c.state == m.UNEXPECTED or c.state == m.REVIEW_REQUIRED and c.id in noted]

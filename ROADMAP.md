@@ -11,6 +11,7 @@ Nothing here exists yet.
 **Later**
 - Adapters for ClamAV, Syft, Cosign and OpenSSF Scorecard.
 - MCP tool descriptions through MCP Scanner's offline mode, without starting a server.
+- An optional SkillSpector adapter, after a test against the real program ([why not yet](docs/comparison.md)).
 - Codex and other assistants. The engine already runs without Claude Code.
 - GhostIntel: an optional, shared registry of assessments.
 

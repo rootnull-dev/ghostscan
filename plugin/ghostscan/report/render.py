@@ -13,7 +13,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from .. import __version__, model as m
 from ..capabilities import concerns
 from ..compare import Diff
-from ..coverage import of as coverage_of
+from ..decisions import Decision
+from ..coverage import engine_status, of as coverage_of
 from ..sanitize import clean, label
 from .page import Page, duration, plural, size, wrap  # noqa: F401  (wrap is used by the tests)
 from .style import Style, cell_width
@@ -23,12 +24,10 @@ SUMMARY_WIDTH = 72
 CONTEXT_LIMIT = 900
 MAX_EXPLAINED = 5
 
-SEVERITY_LOOK = {"critical": ("high", "critical"), "high": ("high", "critical"),
-                 "medium": ("warning", "warning"), "low": ("info", "info"),
-                 "info": ("info", "muted")}
-VERDICT_LOOK = {m.LOW_RISK: ("done", "success"), m.CAUTION: ("warning", "warning"),
-                m.HIGH_RISK: ("high", "critical"), m.INCONCLUSIVE: ("unknown", "warning")}
-UNFINISHED = (m.PENDING, m.RUNNING, m.FAILED, m.INCONCLUSIVE, m.SKIPPED, m.UNAVAILABLE)
+SEVERITY_COLOR = {"critical": "critical", "high": "critical", "medium": "warning", "low": "muted", "info": "muted"}
+VERDICT_COLOR = {m.LOW_RISK: "success", m.CAUTION: "warning", m.HIGH_RISK: "critical", m.INCONCLUSIVE: "unknown"}
+SERIOUS = ("critical", "high", "medium")
+Accepted = Dict[int, Decision]           # finding number: what the user decided
 
 SEVERITY_MEANS = {
     "critical": "Critical: evidence of harmful intent, or a package already known to be malicious.",
@@ -115,175 +114,168 @@ def _tail(text: str, width: int) -> str:
     return "..." + text
 
 
-def _incomplete(a: m.Assessment) -> List[m.EngineResult]:
+def _unfinished(a: m.Assessment) -> List[m.EngineResult]:
     """Checks that should have finished. An optional scanner that is absent is not one."""
-    return [e for e in a.engines if e.status in UNFINISHED
-            and not (e.external and e.status in (m.UNAVAILABLE, m.SKIPPED))]
+    return coverage_of(a).failed
 
 
-def _unused(e: m.EngineResult) -> bool:
-    return e.external and e.status in (m.UNAVAILABLE, m.SKIPPED, m.NOT_APPLICABLE)
-
-
-def _engine_state(a: m.Assessment, e: m.EngineResult) -> Tuple[str, str, str]:
-    """(icon, words, color) for one engine."""
-    if e.status == m.NOT_APPLICABLE:
-        return "na", "N/A", "muted"
-    if e.status != m.COMPLETED:
-        return "unknown", {m.FAILED: "FAILED", m.PENDING: "NOT RUN", m.RUNNING: "NOT FINISHED"}.get(
-            e.status, e.status), "warning"
-    # Merged findings match the totals below; the raw list only guards against hiding one.
-    found = [f for f in a.findings if f.engine == e.id or e.id in f.also] or e.findings
-    if not found:
-        return "done", "NO FINDINGS", "success"
-    for severity in m.SEVERITIES:
-        same = [f for f in found if f.severity == severity]
-        if same:
-            break
-    else:
-        return "warning", "REVIEW", "warning"
-    icon, color = SEVERITY_LOOK[severity]
-    if icon == "high" and all(f.confidence == "low" for f in same):
-        icon, color = "warning", "warning"      # matches the policy: this alone is CAUTION
-    word = "NOTED" if severity in ("low", "info") else "REVIEW"
-    return icon, "%s: %d %s" % (word, len(same), severity.upper()), color
+def _engine_state(a: m.Assessment, e: m.EngineResult) -> Tuple[str, str]:
+    """(words, color) for one engine. Never "passed": finishing says nothing about safety."""
+    words = engine_status(e)
+    if e.status == m.COMPLETED:
+        # The raw list is the engine's own result, before findings were merged.
+        merged = [f for f in a.findings if f.engine == e.id or e.id in f.also]
+        if e.findings or merged:
+            found = e.findings or merged
+            worst = min(found, key=lambda f: m.SEVERITIES.index(f.severity) if f.severity in m.SEVERITIES else 9)
+            return "Findings reported: %d" % len(found), SEVERITY_COLOR.get(worst.severity, "warning")
+        return words, "success"
+    return words, "muted" if words in ("Not applicable", "Not installed", "Disabled by user") else "warning"
 
 
 def _names(a: m.Assessment) -> Dict[str, str]:
     return {e.id: e.name for e in a.engines}
 
 
+def _number(count: int) -> str:
+    words = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
+    return words[count] if count < len(words) else format(count, ",")
+
+
+def headline(a: m.Assessment, accepted: Optional[Accepted] = None) -> str:
+    """The answer in one sentence, for someone who reads nothing else."""
+    if a.verdict == m.INCONCLUSIVE:
+        return "GhostScan could not check enough to give an answer."
+    serious = [n for n, f in enumerate(a.findings, 1) if f.severity in SERIOUS]
+    if not serious:
+        return "Nothing significant was found in what was checked."
+    known = sum(1 for n in serious if n in (accepted or {}))
+    left = len(serious) - known
+    if not left:
+        return "You have already accepted %s. The evidence is still there." % (
+            "the reported item" if known == 1 else "all %d reported items" % known)
+    text = "%s item%s your attention." % (_number(left), " needs" if left == 1 else "s need")
+    return text + (" You accepted %d more earlier." % known if known else "")
+
+
 # ---------------------------------------------------------------- shared sections
 
-def _artifact(page: Page, a: m.Assessment) -> None:
+def _project(page: Page, a: m.Assessment) -> None:
     art = a.artifact
     room = page.width - 14
-    page.field("Repository" if art.commit or art.source else "Folder",
-               _tail(page.style.text(art.name), 2 * room))
-    page.field("Files", "%s, %s" % (plural(art.files, "file"), size(art.bytes)))
-    ran = [e for e in a.engines if not _unused(e) and e.status != m.NOT_APPLICABLE]
-    page.field("Checks", "%d of %d completed" % (
-        sum(1 for e in ran if e.status == m.COMPLETED), len(ran)))
+    page.field("Project", _tail(page.style.text(art.name), 2 * room))
+    page.field("Version", art.version)
+    inventory = a.inventory or {"found": art.files, "read": art.files}
+    read, found = inventory.get("read", 0), inventory.get("found", 0)
+    page.field("Reviewed", plural(found, "file") if read == found else "%s of %s" % (format(read, ","), plural(found, "file")))
+    page.field("Duration", duration(a.duration_ms) + (
+        " (saved result%s)" % (" from %s" % clean(a.started_at, 25)[:10] if a.started_at else "") if a.cached else ""))
+
+
+def _checks(page: Page, a: m.Assessment) -> None:
+    c = coverage_of(a)
+    ran = len(c.done) + len(c.used)
+    missed = ["%d %s" % (sum(1 for e in c.failed if engine_status(e) == word), word.lower())
+              for word in dict.fromkeys(engine_status(e) for e in c.failed)]
+    page.field("Checks", ", ".join(["%d completed" % ran] + missed))
+    page.field("Unavailable", plural(len(c.unavailable), "optional engine") if c.unavailable else "")
+    page.field("Turned off", plural(len(c.skipped), "optional engine") if c.skipped else "")
     page.field("Coverage", coverage_line(a))
-    took = duration(a.duration_ms)
-    if a.cached:
-        when = " from %s" % clean(a.started_at, 25) if a.started_at else ""
-        took = "cached result%s (the scan took %s)" % (when, took)
-    page.field("Time", took)
 
 
-def engine_rows(page: Page, a: m.Assessment, name_unused: bool = True) -> None:
+def engine_rows(page: Page, a: m.Assessment) -> None:
     for e in a.engines:
-        if not _unused(e):
-            icon, state, color = _engine_state(a, e)
-            page.row(icon, e.name, state, color)
-    unused = [e.name for e in a.engines if _unused(e)]
-    if unused and name_unused:
-        page.para("Optional scanners not used: %s" % ", ".join(unused),
-                  page.style.icon("na").ljust(5), color="muted", mark=True)
+        page.row(e.name, *_engine_state(a, e))
 
 
 def _counts(page: Page, a: m.Assessment) -> None:
-    heads, numbers = "", ""
-    for severity in m.SEVERITIES:
-        count = a.counts.get(severity, 0)
-        width = max(len(severity), len(str(count)))
-        lead = "   " if heads else ""
-        # Padding stays outside the color codes, so plain and colored output strip alike.
-        cell = str(count).center(width)
-        number = page.style.paint(str(count), SEVERITY_LOOK[severity][1] if count else "muted",
-                                  bool(count))
-        heads += lead + severity.upper().ljust(width)
-        numbers += lead + cell.replace(str(count), number, 1)
-    page.add(page.style.paint(heads.rstrip(), "muted"))
-    page.add(numbers)
+    page.para(", ".join("%d %s" % (a.counts.get(s, 0), s) for s in m.SEVERITIES if a.counts.get(s)) or "No findings.",
+              color="muted")
 
 
-def _verdict(page: Page, a: m.Assessment) -> None:
-    icon, color = VERDICT_LOOK.get(a.verdict, ("unknown", "warning"))
-    page.para("VERDICT: %s" % a.verdict, page.style.icon(icon) + " ", color=color, bold=True,
-              mark=True)
-    page.para(a.reason)
-    if a.taken:
-        page.para("ACTION TAKEN: %s. %s" % (a.taken, m.TAKEN.get(a.taken, "")), style_mark(page), mark=True)
+def _recommend(page: Page, a: m.Assessment) -> None:
+    page.heading("Recommendation")
+    page.para(a.action or "Review this folder again.")
 
 
-def style_mark(page: Page) -> str:
-    return page.style.icon("result") + " "
-
-
-def _title(page: Page, number: int, f: m.Finding) -> int:
+def _title(page: Page, number: int, f: m.Finding, accepted: Optional[Accepted] = None) -> int:
     """Numbered heading of a finding; returns the indent for what follows."""
-    icon, color = SEVERITY_LOOK.get(f.severity, ("warning", "warning"))
     first = "%d. " % number
-    page.para("%s %s: %s" % (page.style.icon(icon), f.severity.upper(), f.title), first,
-              color=color, bold=True)
+    page.para("%s: %s%s" % (f.severity.upper(), f.title, " (accepted by you)" if number in (accepted or {}) else ""), first,
+              color=SEVERITY_COLOR.get(f.severity, "warning"), bold=True)
     return len(first)
 
 
-def _ask(page: Page, *requests: str) -> None:
-    page.add()
-    for i, request in enumerate(requests):
-        page.para(request, "Ask: " if i == 0 else "     ", color="scan")
+def _more(page: Page, *commands: str) -> None:
+    page.heading("More details")
+    for command in commands:
+        page.add(page.style.paint(command, "scan"))
+
+
+def _brand(page: Page, a: m.Assessment) -> None:
+    page.brand(a.verdict, VERDICT_COLOR.get(a.verdict, "unknown"))
 
 
 # ---------------------------------------------------------------- reports
 
-def summary(a: m.Assessment, style: Style, follow_up: bool = True) -> str:
+def summary(a: m.Assessment, style: Style, follow_up: bool = True, accepted: Optional[Accepted] = None) -> str:
     """Level 1: what a person needs to decide."""
+    accepted = accepted or {}
     page = Page(style, SUMMARY_WIDTH)
-    page.brand(a.ghostscan_version)
-    _artifact(page, a)
+    _brand(page, a)
+    _project(page, a)
     page.add()
-    engine_rows(page, a)
+    page.para(headline(a, accepted), bold=True)
+    if a.verdict == m.INCONCLUSIVE:
+        page.para(a.reason)
+    serious = [(n, f) for n, f in enumerate(a.findings, 1) if f.severity in SERIOUS]
+    shown = [pair for pair in serious if pair[0] not in accepted][:3]
+    said = set()
+    for number, f in shown:
+        page.add()
+        indent = " " * _title(page, number, f)
+        if _meaning(f) not in said:             # once is enough when two findings are of one kind
+            page.para(_meaning(f), indent, indent)
+        said.add(_meaning(f))
+        if f.path:
+            page.add(indent + style.paint(_tail(style.text(_where(f)), page.width - len(indent)), "muted"))
+    rest = len(a.findings) - len(shown)
+    if rest:
+        page.add()
+        page.para("%s not shown here." % plural(rest, "more finding" if shown else "finding"), color="muted")
+    access = concerns(a)
+    if access:
+        page.add()
+        page.field("Access", ", ".join(c.name for c in access))
     page.add()
-    _counts(page, a)
-    page.add()
-    _verdict(page, a)
-    if a.findings:
-        page.heading("TOP FINDINGS")
-        for number, f in enumerate(a.findings[:3], 1):
-            indent = _title(page, number, f)
-            if f.path:
-                page.add(" " * indent + style.paint(
-                    _tail(style.text(_where(f)), page.width - indent), "muted"))
-        if len(a.findings) > 3:
-            page.para("%s not shown here." % plural(len(a.findings) - 3, "more finding"),
-                      color="muted")
-    access_section(page, a, True)
-    if a.limitations:
-        page.heading("NOT COVERED")
-        for text in a.limitations[:4]:
-            page.para(text, "- ")
-        if len(a.limitations) > 4:
-            page.para("%d more in the technical report." % (len(a.limitations) - 4), "- ")
-    if a.action:
-        page.heading("NEXT STEP")
-        page.para(a.action, style.icon("result") + " ")
+    _checks(page, a)
+    if a.taken and a.taken != m.REVIEWED:
+        page.field("Action taken", "%s. %s" % (a.taken.capitalize(), m.TAKEN.get(a.taken, "")))
+    _recommend(page, a)
     if follow_up:
-        _ask(page, "show me the detailed report", *(["explain finding 1"] if a.findings else []))
+        _more(page, "/ghostscan:report detailed")
     return page.done()
 
 
-def _finding(page: Page, a: m.Assessment, number: int, f: m.Finding) -> None:
-    indent = _title(page, number, f)
+def _finding(page: Page, a: m.Assessment, number: int, f: m.Finding, accepted: Accepted) -> None:
+    indent = _title(page, number, f, accepted)
     names = _names(a)
 
     def field(name, text):
         page.field(name, text, indent)
 
-    field("Severity", f.severity)
-    field("Confidence", f.confidence)
-    field("Observed", f.observed)
+    field("What it is", _meaning(f))
+    field("What was seen", f.observed)
     field("Why", f.why)
-    field("Evidence", _where(f) or "no single file")
+    field("Where", _where(f) or "no single file")
     if f.snippet:
         pad = " " * (indent if page.width < 56 else indent + 14)
         page.para(clean(f.snippet), pad + "| ", pad + "| ", color="muted")
-    field("Action", f.action)
-    field("Uncertainty", f.uncertainty)
+    field("What to do", f.action)
+    field("Not known", f.uncertainty)
+    field("How sure", f.confidence)
     field("Found by", names.get(f.engine, f.engine))
-    field("Also seen by", ", ".join(names.get(e, e) for e in f.also))
+    field("Also found by", ", ".join(names.get(e, e) for e in f.also))
     places = ", ".join(f.locations)
     hidden = f.occurrences - 1 - len(f.locations)
     if hidden > 0:
@@ -291,48 +283,54 @@ def _finding(page: Page, a: m.Assessment, number: int, f: m.Finding) -> None:
     field("Other places", places)
     field("References", ", ".join(f.refs))
     field("Rule", f.rule)
+    decision = accepted.get(number)
+    if decision:
+        field("Your decision", "accepted on %s until %s: %s (code %s)" % (
+            decision.at, decision.until, decision.reason, decision.code))
 
 
-def detailed(a: m.Assessment, style: Style) -> str:
-    """Level 2: every finding with its evidence."""
+def detailed(a: m.Assessment, style: Style, accepted: Optional[Accepted] = None) -> str:
+    """Level 2: the recommendation, then the seven questions a person has."""
+    accepted = accepted or {}
     page = Page(style, 88)
-    page.brand(a.ghostscan_version)
-    _artifact(page, a)
-    page.add()
-    _verdict(page, a)
-    page.add()
+    _brand(page, a)
+    page.para(headline(a, accepted), bold=True)
+    page.para(a.reason)
+    _recommend(page, a)
+    if a.taken:
+        page.para("Action taken: %s. %s" % (a.taken.capitalize(), m.TAKEN.get(a.taken, "")), color="muted")
+    page.heading("WHAT WAS REVIEWED")
+    _project(page, a)
+    page.field("Source", a.artifact.source)
+    page.field("Revision", a.artifact.commit[:12])
+    page.heading("WHAT WAS FOUND")
     _counts(page, a)
-    page.heading("FINDINGS")
     if not a.findings:
         page.para("The completed checks reported nothing."
                   if any(e.status == m.COMPLETED for e in a.engines) else "No check completed.")
     for number, f in enumerate(a.findings, 1):
-        if number > 1:
-            page.add()
-        _finding(page, a, number, f)
-    access_section(page, a, False)
-    page.heading("ASSESSMENT COVERAGE")
+        page.add()
+        _finding(page, a, number, f, accepted)
+    access_section(page, a)
+    page.heading("WHAT WAS CHECKED")
     coverage_section(page, a, engine_rows)
-    if a.limitations:
-        page.heading("NOT COVERED")
-        for text in a.limitations:
-            page.para(text, "- ")
-    if a.action:
-        page.heading("NEXT STEP")
-        page.para(a.action, style.icon("result") + " ")
-    _ask(page, "show me the technical report", *(["explain finding 1"] if a.findings else []))
+    page.heading("WHAT COULD NOT BE CHECKED")
+    for text in a.limitations or ["Nothing was run, so runtime behavior was not evaluated."]:
+        page.para(text, "- ")
+    _more(page, *(["/ghostscan:report explain 1", "/ghostscan:decisions accept 1 reason"] if a.findings else []),
+          "/ghostscan:report technical")
     return page.done()
 
 
 def technical(a: m.Assessment, style: Style, diff: Optional[Diff] = None, no_diff: str = "") -> str:
     """Level 3: how the result was produced."""
     page = Page(style, 88)
-    page.brand(a.ghostscan_version)
+    _brand(page, a)
+    page.para(a.reason)
     art = a.artifact
-    _verdict(page, a)
     page.heading("ARTIFACT")
     for name, text in (("Name", art.name), ("Path", art.path), ("Types", ", ".join(art.types)),
-                       ("Source", art.source or "not recorded"),
+                       ("Version", art.version or "not stated"), ("Source", art.source or "not recorded"),
                        ("Commit", art.commit or "not recorded"),
                        ("Fingerprint", art.fingerprint and "sha256 " + art.fingerprint),
                        ("Content", "%s, %s" % (plural(art.files, "file"), size(art.bytes)))):
@@ -368,12 +366,10 @@ def technical(a: m.Assessment, style: Style, diff: Optional[Diff] = None, no_dif
 
 
 def _engine_detail(page: Page, a: m.Assessment, e: m.EngineResult) -> None:
-    # This level reports whether the engine worked, not what it found.
-    icon, color = ("done", "success") if e.status == m.COMPLETED else _engine_state(a, e)[::2]
-    page.row(icon, ("%s %s" % (e.name, e.version)).strip(), e.status.replace("_", " "), color)
+    page.row(("%s %s" % (e.name, e.version)).strip(), *_engine_state(a, e))
 
     def field(name, text):
-        page.field(name, text, 5)
+        page.field(name, text, 2)
 
     field("Capability", e.capability)
     if e.status not in (m.NOT_APPLICABLE, m.UNAVAILABLE, m.SKIPPED, m.PENDING):
@@ -436,7 +432,7 @@ def explain(a: m.Assessment, query: str, style: Style) -> str:
 def _no_match(page: Page, a: m.Assessment, query: str) -> None:
     page.para('No finding matches "%s".' % clean(query, 80) if query.strip()
               else "Say which finding to explain.")
-    _verdict(page, a)
+    page.para("The verdict was %s. %s" % (a.verdict, a.reason))
     if a.findings:
         page.heading("FINDINGS YOU CAN ASK ABOUT")
         for number, f in enumerate(a.findings[:MAX_EXPLAINED], 1):
@@ -444,7 +440,7 @@ def _no_match(page: Page, a: m.Assessment, query: str) -> None:
         if len(a.findings) > MAX_EXPLAINED:
             page.para("%s in the detailed report." % plural(
                 len(a.findings) - MAX_EXPLAINED, "more finding"))
-        _ask(page, "explain finding 1")
+        _more(page, "/ghostscan:report explain 1")
 
 
 # ---------------------------------------------------------------- machine output
@@ -455,28 +451,26 @@ def _inert(text: str, limit: int) -> str:
                   clean(text, limit).replace("\u2026", "..."))
 
 
-def notice(a: m.Assessment, diff: Optional[Diff] = None, follow_up: bool = True) -> str:
+def notice(a: m.Assessment, diff: Optional[Diff] = None, follow_up: bool = True, accepted: Optional[Accepted] = None) -> str:
     """Short form for automatic reviews. Claude Code prefixes every line of a hook
     message with the hook's name, so this stays at a few plain lines."""
-    mark = {m.LOW_RISK: "\u2713", m.CAUTION: "!", m.HIGH_RISK: "\u00d7"}.get(a.verdict, "?")
-    ran = [e for e in a.engines if e.status == m.COMPLETED]
-    wanted = [e for e in a.engines if e.status == m.COMPLETED or e in _incomplete(a)]
-    lines = ["GhostScan [%s] %s: %s" % (mark, a.verdict, clean(a.artifact.name, 60)),
-             "%s, %d of %d checks completed" % (
-                 plural(a.artifact.files, "file"), len(ran), len(wanted))]
-    serious = [f for f in a.findings if f.severity in ("critical", "high", "medium")]
+    accepted = accepted or {}
+    c = coverage_of(a)
+    ran = len(c.done) + len(c.used)
+    lines = ["GhostScan / %s: %s" % (a.verdict, clean(a.artifact.name, 60)), headline(a, accepted)]
+    serious = [f for n, f in enumerate(a.findings, 1) if f.severity in SERIOUS and n not in accepted]
     for f in serious[:3]:
         where = " (%s)" % clean(_where(f), 80) if f.path else ""
         lines.append("- %s: %s%s" % (f.severity.upper(), clean(f.title, 110), where))
     if len(serious) > 3:
         lines.append("- and %d more" % (len(serious) - 3))
-    unexpected = [c.name.lower() for c in concerns(a) if c.state == m.UNEXPECTED]
+    unexpected = [x.name for x in concerns(a) if x.state == m.UNEXPECTED]
     if unexpected:
         lines.append("Unexpected access: %s" % ", ".join(unexpected))
     if a.verdict == m.INCONCLUSIVE:
         lines.append(clean(a.reason, 160))
-    else:
-        lines += [clean(text, 160) for text in coverage_of(a).gaps[:2]]
+    lines.append(" ".join(["%s, %d of %d checks completed." % (plural(a.artifact.files, "file"), ran, ran + len(c.failed))]
+                          + ([] if a.verdict == m.INCONCLUSIVE else [clean(text, 160) for text in c.gaps[:2]])))
     if diff:
         lines += [clean(text, 200) for text in [change_line(diff)] if text]
     lines.append(clean(a.action, 160))
@@ -495,7 +489,7 @@ def model_context(a: m.Assessment) -> str:
     counts = ["%d %s" % (a.counts.get(s, 0), s) for s in m.SEVERITIES if a.counts.get(s)]
     head.append("Findings: %s." % (", ".join(counts) or "none"))
     foot = []
-    gaps = len(_incomplete(a))
+    gaps = len(_unfinished(a))
     if gaps:
         foot.append("Incomplete checks: %d." % gaps)
     if any("vulnerabilities" in text for text in coverage_of(a).gaps):

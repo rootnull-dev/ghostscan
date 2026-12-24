@@ -123,7 +123,7 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.decision(self.hook("pip install git+https://example.invalid/a")), "ask")
         out = self.hook("npm install left-pad")
         self.assertEqual(self.decision(out), "")
-        self.assertIn("Not reviewed", out["systemMessage"])
+        self.assertIn("NOT REVIEWED", out["systemMessage"])
         self.assertEqual(self.hook("npm install left-pad"), {})     # said once
         self.assertEqual(self.decision(self.hook("npm install a", response="strict")), "ask")
 
@@ -281,7 +281,7 @@ class GuardTest(unittest.TestCase):
     def test_vanished_and_background_clones_are_not_silent(self):
         command = "git clone https://example.invalid/a/gone && cp -r gone/s kept/ && rm -rf gone"
         out = self.hook(command, "PostToolUse")
-        self.assertIn("Not reviewed", out["systemMessage"])
+        self.assertIn("NOT REVIEWED", out["systemMessage"])
         os.makedirs(os.path.join(self.work, "kept"))
         self.hook(command, use="c9")
         self.project(os.path.join("kept", "s"), EVIL)
@@ -291,7 +291,7 @@ class GuardTest(unittest.TestCase):
         out = self.raw(json.dumps(dict(event, hook_event_name="PreToolUse")))
         self.assertEqual(self.decision(out), "deny")
         out = self.raw(json.dumps(dict(event, hook_event_name="PostToolUse")))
-        self.assertIn("Not reviewed", out["systemMessage"])
+        self.assertIn("NOT REVIEWED", out["systemMessage"])
 
     def test_nothing_readable_is_a_question(self):
         self.project("evil", EVIL)

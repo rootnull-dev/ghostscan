@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Dict, List
 
-SCHEMA_VERSION = "1.1"         # reports can be compared while the first number is the same
+SCHEMA_VERSION = "1.2"         # reports can be compared while the first number is the same
 # Bump when a rule, severity or verdict rule changes: it invalidates the cache.
 POLICY_VERSION = "4"
 
@@ -60,6 +60,16 @@ UNKNOWN = "UNKNOWN"
 NOT_ASSESSED = "NOT ASSESSED"
 ACCESS_STATES = (UNEXPECTED, REVIEW_REQUIRED, EXPECTED, UNKNOWN, NOT_ASSESSED)
 
+# What that rests on. None of these says that the access was ever used.
+DECLARED = "Declared permission"
+REFERENCE = "Observed reference"
+CONFIGURED = "Confirmed configuration"
+NOTHING = "Unknown behavior"
+
+# Why an engine has no complete result. Empty when the status says it all.
+ABSENT, DISABLED, TIMEOUT, BROKEN, NOTHING_TO_READ, REFUSED = (
+    "absent", "disabled", "timeout", "broken", "nothing-to-read", "refused")
+
 
 @dataclass
 class Finding:
@@ -98,6 +108,7 @@ class EngineResult:
     errors: List[str] = field(default_factory=list)
     limitations: List[str] = field(default_factory=list)
     note: str = ""            # one short line: why skipped, unavailable, ...
+    cause: str = ""           # one of the words above, for an accurate status
 
 
 @dataclass
@@ -109,6 +120,7 @@ class Capability:
     basis: str = ""           # GhostScan's own words, no file content
     path: str = ""
     line: int = 0
+    kind: str = ""            # DECLARED, REFERENCE, CONFIGURED or NOTHING; "" in older reports
 
 
 @dataclass
@@ -122,6 +134,7 @@ class Artifact:
     files: int = 0
     bytes: int = 0
     place: str = ""           # the assistant folder it was reviewed for, if any
+    version: str = ""         # as the project states it, not checked
 
 
 @dataclass
@@ -137,6 +150,7 @@ class Assessment:
     capabilities: List[Capability] = field(default_factory=list)
     dependencies: bool = True # does it list packages that could have known problems?
     unsupported: Dict[str, int] = field(default_factory=dict)   # kind of file: how many not opened
+    inventory: Dict[str, int] = field(default_factory=dict)     # files found, read, partly read, ...
     taken: str = REVIEWED     # what GhostScan did about it, last time
     partial: bool = False     # something that matters could not be read or checked
     id: str = ""

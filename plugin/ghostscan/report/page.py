@@ -3,9 +3,7 @@ from __future__ import annotations
 
 from typing import List
 
-from .. import __version__
-from ..sanitize import clean
-from .banner import TAGLINE, wordmark
+from .banner import wordmark
 from .style import Style, cell_width
 
 
@@ -47,14 +45,11 @@ class Page:
     def add(self, line: str = "") -> None:
         self.lines.append(line)
 
-    def para(self, text, first: str = "", rest: str = "", color: str = "", bold: bool = False,
-             mark: bool = False) -> None:
-        """Wrapped text. `first` is a plain prefix, painted too when it is an icon (`mark`);
-        later lines align under it."""
+    def para(self, text, first: str = "", rest: str = "", color: str = "", bold: bool = False) -> None:
+        """Wrapped text. `first` is a plain prefix; later lines align under it."""
         rest = rest or " " * cell_width(first)
-        head = self.style.paint(first, color, bold) if mark else first
         for i, line in enumerate(wrap(self.style.text(text), self.width - cell_width(rest))):
-            self.add((head if i == 0 else rest) + self.style.paint(line, color, bold))
+            self.add((first if i == 0 else rest) + self.style.paint(line, color, bold))
 
     def field(self, name: str, text, indent: int = 0, column: int = 14) -> None:
         if not text:
@@ -68,32 +63,24 @@ class Page:
         for line in lines[1:]:
             self.add(pad + " " * column + line)
 
-    def row(self, icon: str, name: str, state: str, color: str) -> None:
-        """Icon, name and a right-aligned state; the state drops to its own line if cramped."""
-        mark = self.style.icon(icon).ljust(5)
-        room = self.width - 5 - cell_width(state) - 2
-        lines = wrap(self.style.text(name), self.width - 5)
+    def row(self, name: str, state: str, color: str) -> None:
+        """A name and a right-aligned state; the state drops to its own line if cramped."""
+        room = self.width - cell_width(state) - 2
+        lines = wrap(self.style.text(name), self.width)
         if len(lines) > 1 or cell_width(lines[0]) > room:
-            for i, line in enumerate(lines):
-                self.add((self.style.paint(mark, color) if i == 0 else " " * 5) + line)
+            self.lines += lines
             self.add(" " * (self.width - cell_width(state)) + self.style.paint(state, color, True))
             return
-        gap = " " * (room + 2 - cell_width(lines[0]))
-        self.add(self.style.paint(mark, color) + lines[0] + gap + self.style.paint(state, color, True))
+        self.add(lines[0] + " " * (room + 2 - cell_width(lines[0])) + self.style.paint(state, color, True))
 
     def heading(self, text: str) -> None:
         self.add()
         self.add(self.style.paint(text, "", True))
 
-    def rule(self) -> None:
-        self.add(self.style.paint(self.style.rule(self.width), "muted"))
-
-    def brand(self, version: str = "", title: str = "") -> None:
-        version = self.style.text("v" + clean(version or __version__, 20))
-        self.add(wordmark(self.style) + " " * (self.width - 9 - cell_width(version))
-                 + self.style.paint(version, "muted"))
-        self.add(self.style.paint(title or TAGLINE, "" if title else "muted", bool(title)))
-        self.rule()
+    def brand(self, title: str, color: str = "") -> None:
+        """GhostScan / WHAT THIS IS"""
+        self.add(wordmark(self.style) + self.style.paint(" / ", "muted") + self.style.paint(title, color, True))
+        self.add()
 
     def done(self) -> str:
         return "\n".join(line.rstrip() for line in self.lines)

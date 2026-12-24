@@ -18,6 +18,10 @@ quiet. False alarms teach people to ignore warnings, so when in doubt, lower the
 AI service, never run the inspected code, and be off by default if it sends anything online. Capture
 real output as a test fixture.
 
+**A picture.** `python3 scripts/icons.py` draws the icons and verdict labels, and
+`python3 scripts/branding_preview.py --readme` redraws the reports in the README from real output. Do not edit those
+files by hand, and leave `assets/ghostscan.svg` as it is.
+
 Fixtures must be harmless and synthetic. Use `example.invalid` for addresses. Never commit malware.
 
 No runtime dependencies, no network calls and no AI calls in the plugin. By contributing you agree

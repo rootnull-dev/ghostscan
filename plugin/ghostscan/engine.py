@@ -81,15 +81,16 @@ def _run_one(engine: Engine, ctx: Context, report: Callable[[m.EngineResult], No
         if not engine.applicable(ctx):
             result.status = m.NOT_APPLICABLE
         elif engine.external and not ctx.options.external:
-            result.status, result.note = m.SKIPPED, "external engines are turned off"
+            result.status, result.note, result.cause = m.SKIPPED, "left out of this review by your choice", m.DISABLED
         else:
             status, note = engine.probe(ctx)
             result.version = engine.version or result.version
             result.note = note
             if status != m.PENDING:
                 result.status = status
+                result.cause = getattr(engine, "why_not", "")
             elif ctx.expired():
-                result.status, result.note = m.SKIPPED, "time budget used up"
+                result.status, result.note, result.cause = m.SKIPPED, "time budget used up", m.TIMEOUT
             else:
                 result.status = m.RUNNING
                 report(result)
@@ -98,6 +99,7 @@ def _run_one(engine: Engine, ctx: Context, report: Callable[[m.EngineResult], No
                     result.status = m.COMPLETED
     except Exception as error:  # one broken engine must not hide the others
         result.status = m.FAILED
+        result.cause = m.TIMEOUT if getattr(error, "timeout", False) else m.BROKEN
         result.errors.append(clean("%s: %s" % (type(error).__name__, error)))
     result.duration_ms = int((time.monotonic() - start) * 1000)
     for finding in result.findings:
@@ -127,7 +129,7 @@ def assess(target: str, engines: Iterable[Engine], options: Optional[Options] = 
            packages: Optional[Set[str]] = None) -> m.Assessment:
     """`packages`, if given, is filled with the names of the declared dependencies."""
     from .capabilities import summarize
-    from .coverage import needs_packages, unsupported
+    from .coverage import needs_packages, stated_version, tally, unsupported
     from .policy import conclude
 
     options = options or Options()
@@ -155,16 +157,18 @@ def assess(target: str, engines: Iterable[Engine], options: Optional[Options] = 
         results += [_run_one(e, ctx, report) for e in native]
         results += [f.result() for f in futures]
 
-    name = os.path.basename(tree.root.rstrip(os.sep)) or tree.root
+    shown = tree.shown or tree.root
+    name = os.path.basename(shown.rstrip(os.sep)) or shown
     artifact = m.Artifact(
-        name=clean(name, 80), path=visible(redact(tree.root)), types=ctx.types,
-        source=clean(tree.git_origin(), 200), commit=tree.git_commit(),
+        name=clean(name, 80), path=visible(redact(shown)), types=ctx.types,
+        source=clean(tree.git_origin(), 200), commit=tree.git_commit(), version=stated_version(tree),
         fingerprint=tree.fingerprint, files=len(tree.files), bytes=tree.total_bytes,
         place=clean(tree.place, 200))
     assessment = m.Assessment(
         artifact=artifact, engines=results, id=uuid.uuid4().hex[:12], started_at=started_at,
         mode=options.mode, ghostscan_version=__version__)
     assessment.unsupported = unsupported(tree)
+    assessment.inventory = tally(tree)
     assessment.dependencies = bool(ctx.packages) or needs_packages(tree)
     # What an engine hit in this artifact, as opposed to the limits it always has.
     always = {e.id: e.limitations for e in engines}

@@ -63,7 +63,7 @@ class SkillScanner(ExternalEngine):
             ctx, self.timeout)
         if code != 0:       # findings do not change the exit code
             if "No skills found" in out + err:
-                result.status, result.note = m.SKIPPED, "found no skill it can read"
+                result.status, result.cause, result.note = m.SKIPPED, m.NOTHING_TO_READ, "found no skill it can read"
                 return
             raise ToolError("exit code %d: %s" % (code, last_line(err)))
         self.keep(self.parse(out, ctx.tree.base), ctx, result)

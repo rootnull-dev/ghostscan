@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+A clearer report, reviews of many projects at once, and decisions that you make once. The rules that decide a verdict
+are the same as in 0.2.0.
+
+- **New report.** Project, what needs your attention, checks and coverage, and one recommendation. The detailed report
+  answers what was reviewed, what was found, what access it might need, what was checked and what could not be. Words
+  replace the `[!]` marks, in GhostScan's own colors.
+- **Collections.** `/ghostscan:collection` reviews every skill, plugin, project, MCP settings file and archive in a
+  folder. `/ghostscan:installed` lists the skills you have and reviews the ones you name.
+- **Archives.** `/ghostscan file.zip` reviews packed skills and packages without running or keeping their content.
+- **Accepted findings.** `/ghostscan:decisions` marks a finding as accepted, with your reason, and undoes it. It never
+  changes evidence, verdicts or questions before an install, and ends after 90 days or when the file changes.
+- **Exports.** `/ghostscan:export` writes Markdown, JSON or SARIF 2.1.0 without folder paths or quoted file content.
+- **Permissions** are eight everyday kinds, each with why it matters and what the answer is based on.
+- **Engine statuses** say what happened: Completed, Findings reported, Not installed, Not applicable, Disabled by user,
+  Timed out, Failed or Incomplete.
+- **Coverage** counts the files that were found, read in full, not opened and not readable.
+- **Comparison** shows the version a project states, and says in one sentence what changed.
+- `/ghostscan:doctor` lists what is unavailable without optional engines, and what leaves your computer.
+- 14 new icons and redrawn verdict labels, made by `scripts/icons.py`.
+
+Saved reviews from 0.1.0 and 0.2.0 still open. The first comparison after the update leaves out access, because the
+kinds of access changed.
+
 ## 0.2.0 (unreleased)
 
 Trust and transparency: what the software could reach, what was checked, what changed, and what GhostScan did.

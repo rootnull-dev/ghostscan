@@ -1,63 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="645" height="670" viewBox="0 0 645 670" role="img">
-<title>GhostScan report for the made-up folder honest</title>
-<rect width="100%" height="100%" rx="8" fill="#0B0D0F"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="645" height="382" viewBox="0 0 645 382" role="img">
+<title>GhostScan honest page, made-up data</title>
+<rect width="100%" height="100%" rx="8" fill="#090B0C"/>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6" y="33.5" fill="#FFFFFF" font-weight="bold">GHOST</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2" y="33.5" fill="#B6FF50" font-weight="bold">SCAN</text>
-<text xml:space="preserve" x="574.4 582.8 591.2 599.6 608.0 616.4" y="33.5" fill="#8B949E">v0.2.0</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 53.6 62.0 70.4 78.8 95.6 104.0 112.4 120.8 129.2 137.6 154.4 162.8 171.2 179.6 188.0" y="51.5" fill="#8B949E">Seewhatothersmiss.</text>
-<path d="M24.2 65.0L20.0 65.0M24.2 65.0L28.4 65.0M32.6 65.0L28.4 65.0M32.6 65.0L36.8 65.0M41.0 65.0L36.8 65.0M41.0 65.0L45.2 65.0M49.4 65.0L45.2 65.0M49.4 65.0L53.6 65.0M57.8 65.0L53.6 65.0M57.8 65.0L62.0 65.0M66.2 65.0L62.0 65.0M66.2 65.0L70.4 65.0M74.6 65.0L70.4 65.0M74.6 65.0L78.8 65.0M83.0 65.0L78.8 65.0M83.0 65.0L87.2 65.0M91.4 65.0L87.2 65.0M91.4 65.0L95.6 65.0M99.8 65.0L95.6 65.0M99.8 65.0L104.0 65.0M108.2 65.0L104.0 65.0M108.2 65.0L112.4 65.0M116.6 65.0L112.4 65.0M116.6 65.0L120.8 65.0M125.0 65.0L120.8 65.0M125.0 65.0L129.2 65.0M133.4 65.0L129.2 65.0M133.4 65.0L137.6 65.0M141.8 65.0L137.6 65.0M141.8 65.0L146.0 65.0M150.2 65.0L146.0 65.0M150.2 65.0L154.4 65.0M158.6 65.0L154.4 65.0M158.6 65.0L162.8 65.0M167.0 65.0L162.8 65.0M167.0 65.0L171.2 65.0M175.4 65.0L171.2 65.0M175.4 65.0L179.6 65.0M183.8 65.0L179.6 65.0M183.8 65.0L188.0 65.0M192.2 65.0L188.0 65.0M192.2 65.0L196.4 65.0M200.6 65.0L196.4 65.0M200.6 65.0L204.8 65.0M209.0 65.0L204.8 65.0M209.0 65.0L213.2 65.0M217.4 65.0L213.2 65.0M217.4 65.0L221.6 65.0M225.8 65.0L221.6 65.0M225.8 65.0L230.0 65.0M234.2 65.0L230.0 65.0M234.2 65.0L238.4 65.0M242.6 65.0L238.4 65.0M242.6 65.0L246.8 65.0M251.0 65.0L246.8 65.0M251.0 65.0L255.2 65.0M259.4 65.0L255.2 65.0M259.4 65.0L263.6 65.0M267.8 65.0L263.6 65.0M267.8 65.0L272.0 65.0M276.2 65.0L272.0 65.0M276.2 65.0L280.4 65.0M284.6 65.0L280.4 65.0M284.6 65.0L288.8 65.0M293.0 65.0L288.8 65.0M293.0 65.0L297.2 65.0M301.4 65.0L297.2 65.0M301.4 65.0L305.6 65.0M309.8 65.0L305.6 65.0M309.8 65.0L314.0 65.0M318.2 65.0L314.0 65.0M318.2 65.0L322.4 65.0M326.6 65.0L322.4 65.0M326.6 65.0L330.8 65.0M335.0 65.0L330.8 65.0M335.0 65.0L339.2 65.0M343.4 65.0L339.2 65.0M343.4 65.0L347.6 65.0M351.8 65.0L347.6 65.0M351.8 65.0L356.0 65.0M360.2 65.0L356.0 65.0M360.2 65.0L364.4 65.0M368.6 65.0L364.4 65.0M368.6 65.0L372.8 65.0M377.0 65.0L372.8 65.0M377.0 65.0L381.2 65.0M385.4 65.0L381.2 65.0M385.4 65.0L389.6 65.0M393.8 65.0L389.6 65.0M393.8 65.0L398.0 65.0M402.2 65.0L398.0 65.0M402.2 65.0L406.4 65.0M410.6 65.0L406.4 65.0M410.6 65.0L414.8 65.0M419.0 65.0L414.8 65.0M419.0 65.0L423.2 65.0M427.4 65.0L423.2 65.0M427.4 65.0L431.6 65.0M435.8 65.0L431.6 65.0M435.8 65.0L440.0 65.0M444.2 65.0L440.0 65.0M444.2 65.0L448.4 65.0M452.6 65.0L448.4 65.0M452.6 65.0L456.8 65.0M461.0 65.0L456.8 65.0M461.0 65.0L465.2 65.0M469.4 65.0L465.2 65.0M469.4 65.0L473.6 65.0M477.8 65.0L473.6 65.0M477.8 65.0L482.0 65.0M486.2 65.0L482.0 65.0M486.2 65.0L490.4 65.0M494.6 65.0L490.4 65.0M494.6 65.0L498.8 65.0M503.0 65.0L498.8 65.0M503.0 65.0L507.2 65.0M511.4 65.0L507.2 65.0M511.4 65.0L515.6 65.0M519.8 65.0L515.6 65.0M519.8 65.0L524.0 65.0M528.2 65.0L524.0 65.0M528.2 65.0L532.4 65.0M536.6 65.0L532.4 65.0M536.6 65.0L540.8 65.0M545.0 65.0L540.8 65.0M545.0 65.0L549.2 65.0M553.4 65.0L549.2 65.0M553.4 65.0L557.6 65.0M561.8 65.0L557.6 65.0M561.8 65.0L566.0 65.0M570.2 65.0L566.0 65.0M570.2 65.0L574.4 65.0M578.6 65.0L574.4 65.0M578.6 65.0L582.8 65.0M587.0 65.0L582.8 65.0M587.0 65.0L591.2 65.0M595.4 65.0L591.2 65.0M595.4 65.0L599.6 65.0M603.8 65.0L599.6 65.0M603.8 65.0L608.0 65.0M612.2 65.0L608.0 65.0M612.2 65.0L616.4 65.0M620.6 65.0L616.4 65.0M620.6 65.0L624.8 65.0" fill="none" stroke="#8B949E" stroke-width="1.4"/>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0" y="87.5" fill="#8B949E">Folder</text>
-<text xml:space="preserve" x="137.6 146.0 154.4 162.8 171.2 179.6" y="87.5" fill="#E6EDF3">honest</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6" y="105.5" fill="#8B949E">Files</text>
-<text xml:space="preserve" x="137.6 154.4 162.8 171.2 179.6 188.0 196.4 213.2 221.6 230.0 246.8 255.2 263.6 272.0 280.4" y="105.5" fill="#E6EDF3">3files,206bytes</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0" y="123.5" fill="#8B949E">Checks</text>
-<text xml:space="preserve" x="137.6 154.4 162.8 179.6 196.4 204.8 213.2 221.6 230.0 238.4 246.8 255.2 263.6" y="123.5" fill="#E6EDF3">5of5completed</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 78.8" y="141.5" fill="#8B949E">Coverage</text>
-<text xml:space="preserve" x="137.6 146.0 154.4 162.8 171.2 179.6 188.0 196.4 213.2 221.6 230.0 238.4 246.8 263.6 272.0 280.4 288.8 297.2 305.6 314.0 322.4 330.8 339.2 347.6 356.0 364.4 372.8 381.2 398.0 406.4 423.2 431.6 440.0 448.4 456.8 465.2 473.6 482.0 498.8 507.2 515.6 524.0 540.8 549.2 557.6 574.4 582.8 591.2 599.6 608.0 616.4" y="141.5" fill="#E6EDF3">PARTIAL.Knownvulnerabilitiesinpackageswerenotlooked</text>
-<text xml:space="preserve" x="137.6 146.0 154.4" y="159.5" fill="#E6EDF3">up.</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2" y="177.5" fill="#8B949E">Time</text>
-<text xml:space="preserve" x="137.6 154.4 162.8" y="177.5" fill="#E6EDF3">1ms</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="213.5" fill="#22C55E">[✓]</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2 95.6 104.0 112.4 129.2 137.6 146.0 154.4 162.8 171.2 179.6" y="213.5" fill="#E6EDF3">Installscripts</text>
-<text xml:space="preserve" x="532.4 540.8 557.6 566.0 574.4 582.8 591.2 599.6 608.0 616.4" y="213.5" fill="#22C55E" font-weight="bold">NOFINDINGS</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="231.5" fill="#22C55E">[✓]</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2 95.6 112.4 120.8 129.2 137.6" y="231.5" fill="#E6EDF3">Riskycode</text>
-<text xml:space="preserve" x="532.4 540.8 557.6 566.0 574.4 582.8 591.2 599.6 608.0 616.4" y="231.5" fill="#22C55E" font-weight="bold">NOFINDINGS</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="249.5" fill="#22C55E">[✓]</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2 95.6 104.0 112.4 120.8 129.2 137.6 154.4 162.8 171.2 179.6 188.0 196.4 204.8" y="249.5" fill="#E6EDF3">Dependencysources</text>
-<text xml:space="preserve" x="532.4 540.8 557.6 566.0 574.4 582.8 591.2 599.6 608.0 616.4" y="249.5" fill="#22C55E" font-weight="bold">NOFINDINGS</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="267.5" fill="#22C55E">[✓]</text>
-<text xml:space="preserve" x="62.0 70.4 87.2 95.6 104.0 112.4 120.8 129.2 137.6 146.0 154.4 162.8 171.2 179.6" y="267.5" fill="#E6EDF3">AIinstructions</text>
-<text xml:space="preserve" x="532.4 540.8 557.6 566.0 574.4 582.8 591.2 599.6 608.0 616.4" y="267.5" fill="#22C55E" font-weight="bold">NOFINDINGS</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="285.5" fill="#8B949E">[-]</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 95.6 104.0 112.4 120.8 129.2 137.6 146.0 154.4 162.8 171.2 179.6 188.0 196.4" y="285.5" fill="#E6EDF3">MCPconfiguration</text>
-<text xml:space="preserve" x="599.6 608.0 616.4" y="285.5" fill="#8B949E" font-weight="bold">N/A</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="303.5" fill="#22C55E">[✓]</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2 104.0 112.4 120.8 129.2 137.6 146.0 154.4 162.8 171.2" y="303.5" fill="#E6EDF3">Fileintegrity</text>
-<text xml:space="preserve" x="532.4 540.8 557.6 566.0 574.4 582.8 591.2 599.6 608.0 616.4" y="303.5" fill="#22C55E" font-weight="bold">NOFINDINGS</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="321.5" fill="#8B949E">[-]</text>
-<text xml:space="preserve" x="62.0 70.4 87.2 95.6 104.0 112.4 120.8 137.6 146.0 154.4 162.8 171.2" y="321.5" fill="#E6EDF3">AImodelfiles</text>
-<text xml:space="preserve" x="599.6 608.0 616.4" y="321.5" fill="#8B949E" font-weight="bold">N/A</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="339.5" fill="#8B949E">[-]</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2 95.6 104.0 112.4 120.8 137.6 146.0 154.4 162.8 171.2 179.6 188.0 196.4 213.2 221.6 230.0 246.8 255.2 263.6 272.0 280.4 297.2 305.6 314.0 322.4 330.8 339.2 347.6 356.0 364.4 372.8 381.2 389.6 406.4 414.8 423.2 431.6 440.0 448.4 456.8 465.2 473.6 490.4 498.8 507.2 515.6 524.0 540.8 549.2 557.6 566.0 574.4 582.8 591.2 599.6" y="339.5" fill="#8B949E">Optionalscannersnotused:OSV-Scanner,GuardDog,SkillScanner,</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2 95.6 104.0 112.4 120.8 129.2" y="357.5" fill="#8B949E">ModelScan</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 78.8 112.4 120.8 129.2 137.6 171.2 179.6 188.0 196.4 204.8 213.2 246.8 255.2 263.6 297.2 305.6 314.0 322.4" y="393.5" fill="#8B949E">CRITICALHIGHMEDIUMLOWINFO</text>
-<text xml:space="preserve" x="45.2" y="411.5" fill="#8B949E">0</text>
-<text xml:space="preserve" x="120.8" y="411.5" fill="#8B949E">0</text>
-<text xml:space="preserve" x="188.0" y="411.5" fill="#8B949E">0</text>
-<text xml:space="preserve" x="255.2" y="411.5" fill="#8B949E">0</text>
-<text xml:space="preserve" x="305.6" y="411.5" fill="#8B949E">0</text>
-<text xml:space="preserve" x="20.0 28.4 36.8" y="447.5" fill="#22C55E" font-weight="bold">[✓]</text>
-<text xml:space="preserve" x="53.6 62.0 70.4 78.8 87.2 95.6 104.0 112.4 129.2 137.6 146.0 162.8 171.2 179.6 188.0 196.4 204.8 213.2 221.6 238.4 246.8 255.2 263.6" y="447.5" fill="#22C55E" font-weight="bold">VERDICT:LOWOBSERVEDRISK</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 53.6 62.0 70.4 78.8 87.2 95.6 104.0 112.4 120.8 137.6 146.0 154.4 162.8 171.2 179.6 196.4 204.8 213.2 221.6 230.0 246.8 255.2 272.0 280.4 288.8 297.2 305.6 314.0 322.4 330.8 339.2 347.6 356.0 372.8 381.2 389.6 398.0 406.4 414.8 423.2 431.6 440.0" y="465.5" fill="#E6EDF3">Thecompletedchecksfoundnosignificantconcerns.</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 53.6 62.0 70.4 78.8 87.2 95.6 112.4 120.8 129.2 137.6 146.0 154.4 171.2 179.6 188.0 196.4 204.8 213.2 230.0 238.4 246.8 255.2 263.6 272.0 280.4 288.8 297.2 305.6 322.4 330.8 339.2 347.6 356.0 364.4 372.8 389.6 398.0 406.4 423.2 431.6 440.0 448.4 456.8 465.2 473.6 482.0" y="483.5" fill="#E6EDF3">[&gt;]ACTIONTAKEN:REVIEWCOMPLETED.Nothingwasstopped.</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 53.6 62.0 70.4 78.8 87.2 95.6 104.0" y="519.5" fill="#E6EDF3" font-weight="bold">NOTCOVERED</text>
-<text xml:space="preserve" x="20.0 36.8 45.2 53.6 62.0 70.4 78.8 87.2 104.0 112.4 120.8 137.6 146.0 154.4 162.8 179.6 188.0 204.8 213.2 221.6 230.0 238.4 246.8 255.2 272.0 280.4 288.8 297.2 305.6 314.0 322.4 330.8 347.6 356.0 364.4 381.2 389.6 398.0 414.8 423.2 431.6 440.0 448.4 456.8 465.2 473.6 482.0 490.4" y="537.5" fill="#E6EDF3">-Nothingwasrun,soruntimebehaviorwasnotevaluated.</text>
-<text xml:space="preserve" x="20.0 36.8 45.2 53.6 62.0 70.4 78.8 87.2 95.6 104.0 112.4 120.8 129.2 146.0 154.4 162.8 171.2 188.0 196.4 204.8 221.6 230.0 238.4 246.8 255.2 263.6 272.0 280.4 297.2 305.6 314.0 322.4 339.2 347.6 356.0 364.4 372.8 389.6 398.0 406.4 414.8 423.2 431.6 440.0 448.4 465.2 473.6 482.0 490.4 498.8 507.2 515.6 524.0 532.4 540.8 549.2" y="555.5" fill="#E6EDF3">-Dependencieswerenotcomparedwithknownsecurityadvisories.</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2 62.0 70.4 78.8 87.2" y="591.5" fill="#E6EDF3" font-weight="bold">NEXTSTEP</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 53.6 62.0 70.4 78.8 87.2 95.6 104.0 120.8 129.2 146.0 154.4 162.8 179.6 188.0 196.4 204.8 213.2 230.0 238.4 246.8 263.6 272.0 280.4 288.8 297.2 305.6 314.0 330.8 339.2 347.6 356.0 372.8 381.2 398.0 406.4 414.8 431.6 448.4 456.8 465.2 473.6 482.0 490.4 498.8 507.2 515.6 532.4 540.8 557.6 566.0 574.4 582.8 591.2 599.6 608.0" y="609.5" fill="#E6EDF3">[&gt;]Proceedifyoutrustthesource.Thisisnotaguaranteeofsafety.</text>
-<text xml:space="preserve" x="20.0 28.4 36.8 45.2" y="645.5" fill="#E6EDF3">Ask:</text>
-<text xml:space="preserve" x="62.0 70.4 78.8 87.2 104.0 112.4 129.2 137.6 146.0 162.8 171.2 179.6 188.0 196.4 204.8 213.2 221.6 238.4 246.8 255.2 263.6 272.0 280.4" y="645.5" fill="#B6FF50">showmethedetailedreport</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6" y="33.5" fill="#F5F7F6" font-weight="bold">Ghost</text>
+<text xml:space="preserve" x="62.0 70.4 78.8 87.2" y="33.5" fill="#B6FF50" font-weight="bold">Scan</text>
+<text xml:space="preserve" x="104.0" y="33.5" fill="#9CA9AE">/</text>
+<text xml:space="preserve" x="120.8 129.2 137.6 154.4 162.8 171.2 179.6 188.0 196.4 204.8 213.2 230.0 238.4 246.8 255.2" y="33.5" fill="#B6FF50" font-weight="bold">LOWOBSERVEDRISK</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4" y="69.5" fill="#9CA9AE">Project</text>
+<text xml:space="preserve" x="137.6 146.0 154.4 162.8 171.2 179.6" y="69.5" fill="#F5F7F6">honest</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4" y="87.5" fill="#9CA9AE">Version</text>
+<text xml:space="preserve" x="137.6 146.0 154.4 162.8 171.2" y="87.5" fill="#F5F7F6">1.0.0</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 78.8" y="105.5" fill="#9CA9AE">Reviewed</text>
+<text xml:space="preserve" x="137.6 154.4 162.8 171.2 179.6 188.0" y="105.5" fill="#F5F7F6">3files</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 78.8" y="123.5" fill="#9CA9AE">Duration</text>
+<text xml:space="preserve" x="137.6 146.0 162.8 171.2" y="123.5" fill="#F5F7F6">90ms</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 87.2 95.6 104.0 112.4 120.8 129.2 137.6 146.0 154.4 162.8 171.2 188.0 196.4 204.8 221.6 230.0 238.4 246.8 255.2 272.0 280.4 297.2 305.6 314.0 322.4 339.2 347.6 356.0 372.8 381.2 389.6 398.0 406.4 414.8 423.2 431.6" y="159.5" fill="#F5F7F6" font-weight="bold">Nothingsignificantwasfoundinwhatwaschecked.</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0" y="195.5" fill="#9CA9AE">Checks</text>
+<text xml:space="preserve" x="137.6 154.4 162.8 171.2 179.6 188.0 196.4 204.8 213.2 221.6" y="195.5" fill="#F5F7F6">5completed</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 78.8 87.2 95.6" y="213.5" fill="#9CA9AE">Turnedoff</text>
+<text xml:space="preserve" x="137.6 154.4 162.8 171.2 179.6 188.0 196.4 204.8 213.2 230.0 238.4 246.8 255.2 263.6 272.0 280.4" y="213.5" fill="#F5F7F6">2optionalengines</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 78.8" y="231.5" fill="#9CA9AE">Coverage</text>
+<text xml:space="preserve" x="137.6 146.0 154.4 162.8 171.2 179.6 188.0 196.4 213.2 221.6 230.0 238.4 246.8 263.6 272.0 280.4 288.8 297.2 305.6 314.0 322.4 330.8 339.2 347.6 356.0 364.4 372.8 381.2 398.0 406.4 423.2 431.6 440.0 448.4 456.8 465.2 473.6 482.0 498.8 507.2 515.6 524.0 540.8 549.2 557.6 574.4 582.8 591.2 599.6 608.0 616.4" y="231.5" fill="#F5F7F6">Partial.Knownvulnerabilitiesinpackageswerenotlooked</text>
+<text xml:space="preserve" x="137.6 146.0 154.4" y="249.5" fill="#F5F7F6">up.</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 78.8 87.2 95.6 104.0 112.4 120.8 129.2" y="285.5" fill="#F5F7F6" font-weight="bold">Recommendation</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 87.2 95.6 112.4 120.8 129.2 146.0 154.4 162.8 171.2 179.6 196.4 204.8 213.2 230.0 238.4 246.8 255.2 263.6 272.0 280.4 297.2 305.6 314.0 322.4 339.2 347.6 364.4 372.8 381.2 398.0 414.8 423.2 431.6 440.0 448.4 456.8 465.2 473.6 482.0 498.8 507.2 524.0 532.4 540.8 549.2 557.6 566.0 574.4" y="303.5" fill="#F5F7F6">Proceedifyoutrustthesource.Thisisnotaguaranteeofsafety.</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 62.0 70.4 78.8 87.2 95.6 104.0 112.4" y="339.5" fill="#F5F7F6" font-weight="bold">Moredetails</text>
+<text xml:space="preserve" x="20.0 28.4 36.8 45.2 53.6 62.0 70.4 78.8 87.2 95.6 104.0 112.4 120.8 129.2 137.6 146.0 154.4 171.2 179.6 188.0 196.4 204.8 213.2 221.6 230.0" y="357.5" fill="#B6FF50">/ghostscan:reportdetailed</text>
 </g>
 </svg>

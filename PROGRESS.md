@@ -1,7 +1,18 @@
 # Progress
 
-Milestone: 0.2.0, trust and transparency. Built and tested locally on 2026-12-23. The owner approved the commit
-and push the same day. No release or tag yet.
+Milestone: 0.3.0, a clearer report and reviews of many projects. Built and tested on Linux on 2026-12-24, on the local
+branch `improve/trust-experience`. Not pushed, released or tagged. 0.2.0 was never released either.
+
+## 0.3.0 in short
+- New: `archive.py`, `collection.py`, `decisions.py`, `export.py`, `scripts/icons.py`, and the commands collection,
+  installed, decisions and export. Report pages rewritten in place; the engine and the verdict rules are unchanged.
+- `POLICY_VERSION` stays 4. `SCHEMA_VERSION` is 1.2: `EngineResult.cause`, `Capability.kind`, `Artifact.version` and
+  `Assessment.inventory` were added, with defaults, so older reports still open.
+- Accepted findings never reach `policy.py` or a GhostGuard decision. Collections use the built-in checks by default.
+- SkillSpector was compared from its documentation, not installed or run. An adapter is on the roadmap.
+- SARIF output was validated against the official 2.1.0 schema. That check is not part of the test suite.
+- Tested: Linux with Python 3.9 and 3.13, and typed commands in Claude Code. Not tested: macOS, Windows, an automatic
+  review in live Claude Code, and the optional scanners with this version.
 
 ## 0.2.0 in short
 - Permissions (`capabilities.py`), coverage (`coverage.py`), comparison (`compare.py`), doctor, demo, and the action that was

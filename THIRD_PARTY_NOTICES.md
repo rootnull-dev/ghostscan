@@ -22,7 +22,12 @@ the [OpenSSF malicious-packages](https://github.com/ossf/malicious-packages) pro
 Development of this repository used role definitions from [ruflo](https://github.com/ruvnet/ruflo)
 (MIT). No ruflo code is included.
 
+[SkillSpector](https://github.com/NVIDIA/SkillSpector) (NVIDIA, Apache-2.0) was read as a reference for 0.3.0. No code,
+rules or text from it are included, and GhostScan does not start it.
+
 ## Icons on the README page
+
+`assets/icons/` and the verdict labels are original GhostScan artwork, drawn by `scripts/icons.py`.
 
 The icons in `assets/readme/icons/` are not part of the plugin. App logos belong to their owners.
 

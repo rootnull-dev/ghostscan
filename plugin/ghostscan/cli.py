@@ -8,17 +8,19 @@ import sys
 from typing import List, Mapping, Optional
 
 from . import __version__, model as m
-from .cache import Store, data_dir
+from .cache import KEEP_REPORTS, Store, data_dir
 from .engine import Options
 from .sanitize import clean, label
-from .service import MODES, Settings, engines, review
+from .service import MODES, Settings, engines, review, review_archive
 
 HELP = """GhostScan %s - See what others miss.
 
 It reviews software on this computer before you install it. It only reads files:
 nothing in the folder is run, and nothing is sent anywhere.
 
-  /ghostscan [folder]             review a folder (the current one if you leave it out)
+  /ghostscan [folder]             review a folder, file or archive (default: the current folder)
+  /ghostscan:collection [folder]  review every project in a folder, one by one
+  /ghostscan:installed [name]     list the skills you have, or review some ("all" for all)
   /ghostscan:report               the last review again
   /ghostscan:report detailed      every finding, with evidence
   /ghostscan:report technical     engines, versions, coverage
@@ -26,6 +28,8 @@ nothing in the folder is run, and nothing is sent anywhere.
   /ghostscan:report coverage      what was checked and what was not
   /ghostscan:report explain 1     one finding in plain English
   /ghostscan:diff [folder]        what changed since the review before
+  /ghostscan:decisions            findings you accepted ("accept 1 reason", "restore code", "clear")
+  /ghostscan:export [format]      save the last review as markdown, json or sarif
   /ghostscan:history              past reviews ("history clear" deletes them)
   /ghostscan:status               version, scanners found, and settings that matter
   /ghostscan:doctor               test that GhostScan really works
@@ -87,6 +91,17 @@ def _parser() -> _Parser:
                         ).add_argument("words", nargs="*")
     history = commands.add_parser("history", parents=[common], help="list or clear past reviews")
     history.add_argument("words", nargs="*", help="clear")
+    many = commands.add_parser("collection", parents=[common], help="review every project in a folder")
+    many.add_argument("path", nargs="*", default=["."])
+    mine = commands.add_parser("installed", parents=[common], help="list or review the skills you have")
+    mine.add_argument("words", nargs="*", help="names, or all")
+    for each in (many, mine):
+        each.add_argument("--fresh", action="store_true", help="ignore cached results")
+        each.add_argument("--all-engines", action="store_true", help="also run installed third-party scanners (slower)")
+    commands.add_parser("decisions", parents=[common], help="findings you accepted").add_argument(
+        "words", nargs="*", help="accept <number> <reason> | restore <code> | expired | clear")
+    commands.add_parser("export", parents=[common], help="save the last review as a file").add_argument(
+        "words", nargs="*", help="markdown | json | sarif, then a file name if you like")
     for name in ("status", "settings", "help", "banner"):
         commands.add_parser(name, parents=[common]).add_argument("words", nargs="*")
     return parser
@@ -119,7 +134,8 @@ def _render(a: m.Assessment, level: str, args, style, store: Store) -> str:
             text = trust.comparison(diff, style) if diff else "No comparison is available. %s\nReview the folder " \
                 "again after it changed, then ask for the comparison." % why
     else:
-        text = getattr(render, level)(a, style)
+        from .decisions import matching
+        text = getattr(render, level)(a, style, accepted=matching(store, original))
     if args.for_claude:
         if len(text) > 4000:
             text = text[:4000].rsplit("\n", 1)[0] + "\n(Shortened. The user can see all of it with " \
@@ -137,6 +153,15 @@ def _scan(args, store: Store, settings: Settings, cwd: str, style, stream, level
     options = Options(settings.mode, settings.online or getattr(args, "online", False),
                       not getattr(args, "builtin_only", False))
     fresh = getattr(args, "fresh", False)
+    from .archive import SUPPORTED, ArchiveError
+    if os.path.isfile(target) and SUPPORTED.search(target):
+        try:
+            return _render(review_archive(target, store, options, use_cache=not fresh), level or args.level or "summary",
+                           args, style, store)
+        except ArchiveError as error:
+            return "GhostScan / INCONCLUSIVE\nThis archive was not reviewed: %s. Treat it as unreviewed." % error
+        except OSError:
+            return "GhostScan / INCONCLUSIVE\nThis archive could not be read. Treat it as unreviewed."
     if stream is None:
         a = review(target, store, options, use_cache=not fresh)
     else:
@@ -217,6 +242,118 @@ def _history(args, store: Store) -> str:
                                   "Delete all:  /ghostscan:history clear"])
 
 
+COLLECTION_BUDGET = 110.0        # seconds; a typed command is stopped after 140
+
+
+def _several(found, args, store: Store, settings: Settings, style) -> str:
+    from .collection import run
+    from .report.trust import collection
+    run(found, store, Options(settings.mode, settings.online, args.all_engines, COLLECTION_BUDGET), not args.fresh)
+    if not args.for_claude:
+        return collection(found, style)
+    done = found.reviewed
+    lines = ["GhostScan reviewed %d of %d projects in %s." % (len(done), len(found.items), label(found.name, 50))]
+    lines += ["%s: %d" % (v, sum(1 for i in done if i.review.verdict == v)) for v in m.VERDICTS]
+    lines += ["- %s: %s (report %s)" % (label(i.name, 60), i.review.verdict, i.review.id[:6])
+              for i in done if i.review.verdict != m.LOW_RISK][:8]
+    lines.append("Not included: %d unsupported items, %d loose files%s." % (
+        len(found.unsupported), found.loose, ", and more than one review covers" if found.cut else ""))
+    return "\n".join(lines + ["Runtime behavior was not evaluated. This is not a guarantee of safety."])
+
+
+def _collection(args, store: Store, settings: Settings, cwd: str, style) -> str:
+    from .collection import discover
+    target = os.path.normpath(os.path.join(cwd, os.path.expanduser(" ".join(args.path) or ".")))
+    if not os.path.isdir(target):
+        return "There is no folder at %s." % clean(target)
+    return _several(discover(target), args, store, settings, style)
+
+
+def _installed(args, store: Store, settings: Settings, cwd: str, style) -> str:
+    from .collection import Collection, installed
+    have = installed(cwd)
+    if not have:
+        return "No installed skills were found in the usual folders. Review any other folder with /ghostscan:collection."
+    wanted = [w.lower() for w in args.words]
+    if not wanted:
+        lines = ["GhostScan / INSTALLED SKILLS", "", "%d found. None were reviewed just now." % len(have), ""]
+        lines += ["  " + label(i.name, 100) for i in have[:60]]
+        lines += ["  and %d more" % (len(have) - 60)] if len(have) > 60 else []
+        return "\n".join(lines + ["", "Review some:  /ghostscan:installed name another-name",
+                                  "Review all:   /ghostscan:installed all"])
+    chosen = have if wanted == ["all"] else [i for i in have if i.name.rsplit("/", 1)[-1].lower() in wanted]
+    if not chosen:
+        return "No installed skill has that name. Type /ghostscan:installed to see them."
+    found = Collection("installed skills", chosen[:100], cut=len(chosen) > 100)
+    names = {i.name.rsplit("/", 1)[-1].lower() for i in chosen}
+    found.unsupported = [] if wanted == ["all"] else [(clean(w, 60), "no installed skill has this name")
+                                                      for w in wanted if w not in names]
+    return _several(found, args, store, settings, style)
+
+
+def _decisions(args, store: Store) -> str:
+    from . import decisions
+    words = list(args.words)
+    what = words.pop(0).lower() if words else ""
+    if args.for_claude and what in ("accept", "restore", "clear"):
+        return "Only the user can do this, by typing /ghostscan:decisions %s." % what
+    if what == "accept":
+        a = store.find()
+        if a is None:
+            return _NONE
+        if not words or not words[0].isdigit() or not 1 <= int(words[0]) <= len(a.findings):
+            return "Say which finding of the last review (%s), such as: /ghostscan:decisions accept 1 I read the script" % (
+                "it has %d" % len(a.findings) if a.findings else "it has none")
+        reason = clean(" ".join(words[1:]), 200)
+        if not reason:
+            return "Add a short reason, so you remember later why you accepted it."
+        d = decisions.accept(store, a, int(words[0]), reason)
+        return ("Saved. Finding %s of %s is marked as accepted by you until %s, or until its files change.\n"
+                "The verdict stays the same, and GhostScan still asks before an install.\n"
+                "Undo: /ghostscan:decisions restore %s" % (words[0], clean(a.artifact.name, 80), d.until, d.code))
+    if what == "restore":
+        found = decisions.restore(store, words[0] if words else "")
+        return "Restored: %s. It counts as open again." % found.title if found else "No saved decision has that code."
+    if what == "clear":
+        return "Deleted %d saved decisions." % decisions.clear(store)
+    if what not in ("", "expired"):
+        return "Use: /ghostscan:decisions, or with accept <number> <reason>, restore <code>, expired, or clear."
+    items = [d for d in reversed(decisions.load(store)) if what != "expired" or d.expired()]
+    if not items:
+        return "There are no %sdecisions." % ("expired " if what else "saved ")
+    lines = ["GhostScan / YOUR DECISIONS", ""]
+    for d in items[:50]:
+        lines += ["  %s  %s: %s" % (d.code, d.severity.upper(), d.title),
+                  "          %s, %s" % (label(d.project, 60), label(d.where, 90) or "no single file"),
+                  "          %s %s. Reason: %s" % ("EXPIRED on" if d.expired() else "Accepted until", d.until,
+                                                   "not shown here" if args.for_claude else d.reason)]
+    lines += ["  and %d more" % (len(items) - 50)] if len(items) > 50 else []
+    return "\n".join(lines + ["", "Undo one:  /ghostscan:decisions restore <code>     Undo all:  /ghostscan:decisions clear"])
+
+
+def _export(args, store: Store, cwd: str) -> str:
+    from . import decisions, export
+    words = list(args.words)
+    kind = {"md": "markdown"}.get(words[0].lower(), words[0].lower()) if words else "markdown"
+    if kind not in export.FORMATS:
+        return "Choose a format: markdown, json or sarif."
+    a = store.find()
+    if a is None:
+        return _NONE
+    name = " ".join(words[1:])
+    if name and args.for_claude:
+        return "Only the user can choose the file name, by typing /ghostscan:export %s %s." % (kind, "<file>")
+    try:
+        path = export.write(export.render(a, kind, decisions.matching(store, a)), a, kind, cwd, name)
+    except FileExistsError:
+        return "That file already exists, and GhostScan does not replace files. Give another name after the format."
+    except OSError:
+        return "The file could not be written there. Try another folder or name."
+    return "Saved %s\nFolder paths, quoted file content and tool messages were left out. File names inside the project are " \
+           "included, so look through it before you share it. Nothing was uploaded." % (
+               label(os.path.basename(path)) if args.for_claude else clean(path, 300))
+
+
 def _status(store: Store, settings: Settings) -> str:
     lines = ["GhostScan %s on Python %s" % (__version__, sys.version.split()[0]), ""]
     active = engines()
@@ -227,7 +364,7 @@ def _status(store: Store, settings: Settings) -> str:
             path = e.locate()
             lines.append("  %-17s %s" % (e.name, "found" if path else "not installed (optional)"))
     writable = store.writable()
-    lines += ["", "  Saved reviews     %s" % ("%d" % len(store.history(50)) if writable
+    lines += ["", "  Saved reviews     %s" % ("%d" % len(store.history(KEEP_REPORTS)) if writable
                                               else "off: the data folder is not writable"),
               "  Data folder       %s" % clean(store.root),
               "  Automatic review  %s" % ("on" if settings.auto_review else "off"),
@@ -270,7 +407,8 @@ def run_text(argv: List[str], cwd: str, env: Mapping[str, str], stream=None) -> 
         settings.mode = args.mode
     store = Store(data_dir(args.data_dir))
     style = _style(stream)
-    if args.for_claude and settings.mode == "local" and args.command in ("scan", "report", "history", "diff"):
+    if args.for_claude and settings.mode == "local" and args.command in (
+            "scan", "report", "history", "diff", "collection", "installed", "decisions", "export"):
         return _LOCAL % " ".join([args.command] + (["<folder>"] if args.command in ("scan", "diff") else []))
     if args.command == "scan":
         return _scan(args, store, settings, cwd, style, stream)
@@ -287,6 +425,14 @@ def run_text(argv: List[str], cwd: str, env: Mapping[str, str], stream=None) -> 
         return health(store, settings, env, style)
     if args.command == "report":
         return _report(args, store, style)
+    if args.command == "collection":
+        return _collection(args, store, settings, cwd, style)
+    if args.command == "installed":
+        return _installed(args, store, settings, cwd, style)
+    if args.command == "decisions":
+        return _decisions(args, store)
+    if args.command == "export":
+        return _export(args, store, cwd)
     if args.command == "history":
         return _history(args, store)
     if args.command == "status":
@@ -311,9 +457,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     except KeyboardInterrupt:
         sys.stderr.write("Stopped. Nothing was changed.\n")
         return 130
-    if not _style(sys.stdout).unicode:
-        # Without this a console would print "?" for a mark, and [?] means inconclusive.
-        text = text.replace("[\u2713]", "[+]").replace("[\u00d7]", "[x]")
     print(text)
     # So that a script or a CI job notices.
-    return 1 if argv[:1] == ["doctor"] and "STATUS: NEEDS ATTENTION" in text else 0
+    return 1 if argv[:1] == ["doctor"] and "Status: NEEDS ATTENTION" in text else 0

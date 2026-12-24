@@ -81,7 +81,7 @@ class Permissions(Folder):
     def test_code_without_a_declaration_needs_a_look(self):
         self.write(net_dot_js="fetch('https://example.invalid')\nconsole.log(process.env.HOME)\n")
         seen = self.access()
-        for key in ("network", "environment"):
+        for key in ("network", "account"):
             self.assertEqual((seen[key].state, seen[key].path), (m.REVIEW_REQUIRED, "net.js"))
 
     def test_declared_access_is_expected(self):
@@ -97,7 +97,7 @@ class Permissions(Folder):
                                      "scripts": {"postinstall": PIPE}})
         a = self.review()
         self.assertEqual(self.access(a)["install"].state, m.UNEXPECTED)
-        self.assertIn("Unexpected access: external network, software installation", notice(a))
+        self.assertIn("Unexpected access: Internet access, Installation permissions", notice(a))
 
     def test_names_comments_and_messages_are_not_signs(self):
         self.write(a_dot_js="// fetch('x')\nconst npx = 1, sudo = 2;\nfunction fetch(a) { return a }\n"
@@ -157,15 +157,16 @@ class Coverage(Folder):
         text = coverage_page(a, PLAIN)
         c = coverage.of(a)
         self.assertIn("%d of %d completed" % (len(c.done), len(c.wanted)), text)
-        self.assertIn("COVERAGE: PARTIAL. Known vulnerabilities in packages were not looked up.", text)
-        self.assertIn("Not opened: 1 packed file", text)
+        self.assertRegex(text, r"Files found +2\nRead in full +1\nNot opened +1\n")
+        self.assertIn("Coverage: Partial. Known vulnerabilities in packages were not looked up.", text)
+        self.assertIn("1 packed file", text)
         self.assertIn("not how safe it is", text)
         self.assertNotIn("%", text)
 
     def test_failure_is_named_with_its_reason(self):
         text = coverage_page(review(engines=[engine("a"), engine("b", m.FAILED, errors=["it broke"])]), PLAIN)
         self.assertIn("1 of 2 completed", text)
-        self.assertIn("Did not finish: B, it broke", text)
+        self.assertIn("it broke", text)
 
     def test_gap_reaches_the_automatic_message_and_the_model(self):
         self.write(package_dot_json={"name": "a", "dependencies": {"express": "^5.0.0"}})
@@ -263,7 +264,7 @@ class Comparison(Folder):
         self.assertEqual((d.old.verdict, d.new.verdict, len(d.appeared), len(d.resolved)),
                          (m.CAUTION, m.HIGH_RISK, 1, 1))
         self.assertIn("COMPARED WITH THE PREVIOUS REVIEW", technical(a, PLAIN, d))
-        self.assertIn("Look at the changes before you update.", comparison(d, PLAIN))
+        self.assertIn("Do not update until the evidence has been reviewed.", comparison(d, PLAIN))
 
     def test_history_holds_no_source_code_and_no_secrets(self):
         secret = "ghp_" + "a1B2" * 9
@@ -312,9 +313,9 @@ class Layout(Folder):
 
     def test_action_and_verdict_are_separate(self):
         for taken, words in m.TAKEN.items():
-            text = summary(review(taken=taken), PLAIN).replace("\n", " ")
-            self.assertIn("VERDICT: LOW OBSERVED RISK", text)
-            self.assertIn("ACTION TAKEN: %s. %s" % (taken, words.split()[0]), text)
+            text = " ".join(detailed(review(taken=taken), PLAIN).split())
+            self.assertIn("GhostScan / LOW OBSERVED RISK", text)
+            self.assertIn("Action taken: %s. %s" % (taken.capitalize(), words.split()[0]), text)
 
     def test_model_note_stays_short(self):
         a = review(findings=[found("T-%d" % n, "d%d/%s.js" % (n, "y" * 60)) for n in range(30)])

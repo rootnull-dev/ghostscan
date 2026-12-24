@@ -40,6 +40,11 @@ _versions: Dict[str, str] = {}      # cache token -> version, for this process
 
 class ToolError(RuntimeError):
     """The tool did not give a usable answer; the runner reports the engine as FAILED."""
+    timeout = False
+
+
+class ToolTimeout(ToolError):
+    timeout = True
 
 
 class ExternalEngine(Engine):
@@ -49,6 +54,7 @@ class ExternalEngine(Engine):
     version_args: Tuple[str, ...] = ("--version",)
     version_pattern = r"(\d+\.\d+[\w.+-]*)"
     timeout = 60.0
+    why_not = ""        # set by `probe` together with a status other than PENDING
 
     # -- finding the tool ----------------------------------------------------------
     def locate(self) -> str:
@@ -71,13 +77,16 @@ class ExternalEngine(Engine):
         return ""
 
     def probe(self, ctx: Context) -> Tuple[str, str]:
-        path = self.locate()
+        path, self.why_not = self.locate(), ""
         if not path:
+            self.why_not = m.ABSENT
             return m.UNAVAILABLE, "not installed (optional)"
         if _inside(path, ctx.tree.root):
+            self.why_not = m.REFUSED
             return m.SKIPPED, "the only copy found is inside the project being inspected"
         note = self.blocked(ctx)
         if note:
+            self.why_not = m.DISABLED
             return m.SKIPPED, note
         token = self.cache_token()
         if token not in _versions:
@@ -87,6 +96,7 @@ class ExternalEngine(Engine):
             except (ToolError, OSError):
                 match = None
             if not match:
+                self.why_not = m.BROKEN
                 return m.UNAVAILABLE, "installed, but it did not start"
             _versions[token] = match.group(1)[:30]
         self.version = _versions[token]
@@ -113,7 +123,7 @@ class ExternalEngine(Engine):
             raise ToolError("refusing to run a program supplied by the inspected project")
         limit = min(timeout, ctx.remaining())
         if limit <= 0:
-            raise ToolError("the time budget was used up")
+            raise ToolTimeout("the time budget was used up")
         with private_folder() as private:
             cwd, temp, own = (os.path.join(private, name) for name in ("cwd", "tmp", "own"))
             for folder in (cwd, temp, own):
@@ -236,7 +246,7 @@ def _execute(argv: List[str], cwd: str, env: Dict[str, str], limit: float) -> Tu
             if any(r.overflow for r in readers):
                 raise ToolError("produced more output than GhostScan accepts")
             if time.monotonic() > deadline:
-                raise ToolError("did not finish within %d seconds" % max(1, round(limit)))
+                raise ToolTimeout("did not finish within %d seconds" % max(1, round(limit)))
             time.sleep(0.02)
     finally:
         _kill_group(process)        # also ends helpers that outlived the tool

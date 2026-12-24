@@ -140,9 +140,16 @@ class Guard:
         if key in self.note["seen"]:
             return
         self.note["seen"].append(key)
-        self.messages.append(notice(a, None if a.cached else self._difference(a)))
+        self.messages.append(notice(a, None if a.cached else self._difference(a), accepted=self._accepted(a)))
         if self.settings.mode != "local":
             self.context.append(model_context(a))
+
+    def _accepted(self, a):
+        from .decisions import matching
+        try:
+            return matching(self.store, a)
+        except Exception:        # then everything is shown as open
+            return {}
 
     def _difference(self, a):
         from .compare import between
@@ -258,7 +265,7 @@ class Guard:
         key = _digest(action.kind, action.target)
         if key not in self.note["seen"]:
             self.note["seen"].append(key)
-            self.messages.append("GhostScan [?] Not reviewed: " + text)
+            self.messages.append("GhostScan / NOT REVIEWED: " + text)
 
     # -- after the command ran ----------------------------------------------------
     def after(self, actions: List[Action]) -> Dict[str, Any]:
@@ -275,12 +282,12 @@ class Guard:
             clones = clones + [""]
         if any(a.kind == CLONE for a in actions) and (
                 self.data["tool_input"].get("run_in_background") or any(a.kind == CLONE and a.fresh for a in actions)):
-            self.messages.append("GhostScan [?] Not reviewed: the clone runs in the background. Review the "
+            self.messages.append("GhostScan / NOT REVIEWED: the clone runs in the background. Review the "
                                  "folder with /ghostscan when it has finished.")
             return self._finish({}, event, m.NOTIFIED)
         there = [p for p in dict.fromkeys(clones) if p and os.path.exists(p)]
         if event == "PostToolUse" and clones and not there and all(clones):
-            self.messages.append("GhostScan [?] Not reviewed: %s was not there after the command "
+            self.messages.append("GhostScan / NOT REVIEWED: %s was not there after the command "
                                  "finished." % _name(clones[0]))
         for path in there + ([""] if "" in clones else []):
             a = self.review(path, (house(path) or ("", ""))[1]) if path else None
@@ -288,7 +295,7 @@ class Guard:
                 self.tell(a, _concern(a, path))
                 self.reviewed.append(a)
             else:
-                self.messages.append("GhostScan [?] Not reviewed: %s. Review it with /ghostscan "
+                self.messages.append("GhostScan / NOT REVIEWED: %s. Review it with /ghostscan "
                                      "followed by the folder." % (
                                          _name(path) + " (the time ran out)" if path else
                                          "this clone went to a folder GhostScan could not work out"))
@@ -333,7 +340,8 @@ def _gate_text(a) -> str:
 # -- typed commands, answered without a model request ---------------------------
 _COMMANDS = {"ghostscan": "scan", "scan": "scan", "report": "report", "history": "history",
              "status": "status", "settings": "settings", "help": "help",
-             "diff": "diff", "doctor": "doctor", "demo": "demo"}
+             "diff": "diff", "doctor": "doctor", "demo": "demo", "collection": "collection", "installed": "installed",
+             "decisions": "decisions", "export": "export"}
 
 
 def answer(data: Dict[str, Any], env) -> Dict[str, Any]:

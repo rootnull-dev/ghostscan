@@ -11,28 +11,19 @@ NO_COLOR, COLOR_256, TRUECOLOR = 0, 8, 24   # bits per color
 MIN_WIDTH, DEFAULT_WIDTH, MAX_TEXT = 40, 80, 88
 
 PALETTE = {
-    "ghost": (0xFF, 0xFF, 0xFF),
+    "ghost": (0xF5, 0xF7, 0xF6),
     "scan": (0xB6, 0xFF, 0x50),
-    "success": (0x22, 0xC5, 0x5E),
-    "warning": (0xFB, 0xBF, 0x24),
-    "critical": (0xFF, 0x45, 0x4F),
-    "info": (0x60, 0xA5, 0xFA),
-    "muted": (0x8B, 0x94, 0x9E),
+    "success": (0xB6, 0xFF, 0x50),
+    "warning": (0xFF, 0xB8, 0x4D),
+    "critical": (0xFF, 0x62, 0x6B),
+    "unknown": (0x94, 0xA3, 0xB8),
+    "muted": (0x9C, 0xA9, 0xAE),
 }
-
-ICONS = {
-    "info": ("[::]", "[::]"),
-    "done": ("[\u2713]", "[+]"),
-    "warning": ("[!]", "[!]"),
-    "high": ("[\u00d7]", "[x]"),
-    "processing": ("[~]", "[~]"),
-    "result": ("[>]", "[>]"),
-    "na": ("[-]", "[-]"),
-    "unknown": ("[?]", "[?]"),
-}
+# Too pale to read on a white terminal; the words carry the meaning anyway.
+_DARK_ONLY = ("ghost", "scan", "success", "warning")
 
 # Everything the reports and banners may print; if one fails, all fall back to ASCII.
-_PROBE = "\u2713\u00d7\u2500\u2502\u256d\u2571\u2588\u2584\u2580\u2590\u258c\u25cf\u280b\u2026"
+_PROBE = "\u2500\u2502\u256d\u2571\u2588\u2584\u2580\u2590\u258c\u25cf\u280b\u2026"
 _ASCII = str.maketrans({"\u2026": "...", "\u2013": "-", "\u2014": "-", "\u2018": "'",
                         "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u00d7": "x"})
 
@@ -83,17 +74,11 @@ class Style:
         if not text or self.color == NO_COLOR:
             return text
         codes: List[str] = ["1"] if bold else []
-        if color and not (color == "ghost" and self.light):
+        if color and not (color in _DARK_ONLY and self.light):
             rgb = PALETTE[color]
             codes.append("38;2;%d;%d;%d" % rgb if self.color == TRUECOLOR
                          else "38;5;%d" % nearest_256(rgb))
         return "\x1b[%sm%s\x1b[0m" % (";".join(codes), text) if codes else text
-
-    def icon(self, name: str) -> str:
-        return ICONS[name][0 if self.unicode else 1]
-
-    def rule(self, width: int) -> str:
-        return ("\u2500" if self.unicode else "-") * width
 
     def text(self, value) -> str:
         """Dynamic text, made inert and printable in this terminal."""

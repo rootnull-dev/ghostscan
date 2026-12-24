@@ -1,7 +1,7 @@
 {
   "name": "ghostscan",
   "displayName": "GhostScan",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "See what others miss. Reviews software on your computer before Claude installs it: local, read-only, no AI calls.",
   "author": { "name": "GhostScan contributors" },
   "license": "Apache-2.0",

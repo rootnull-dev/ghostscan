@@ -1,6 +1,7 @@
 """What a review covered, worked out from the engine results. Separate from how bad anything is."""
 from __future__ import annotations
 
+import json
 import re
 from typing import Dict, List, NamedTuple
 
@@ -29,6 +30,75 @@ class Coverage(NamedTuple):
     skipped: List[m.EngineResult]        # installed, and left out on purpose
     irrelevant: List[m.EngineResult]     # optional, and nothing here for it to check
     gaps: List[str]                      # what that leaves open, in plain words
+
+
+def engine_status(e: m.EngineResult) -> str:
+    """One accurate phrase. Only an engine that finished may be called completed."""
+    if e.status == m.COMPLETED:
+        return "Findings reported" if e.findings else "Completed"
+    cause = e.cause or _guess(e)
+    if e.status == m.NOT_APPLICABLE or cause == m.NOTHING_TO_READ:
+        return "Not applicable"
+    if cause == m.TIMEOUT:
+        return "Timed out"
+    if cause == m.DISABLED:
+        return "Disabled by user"
+    if e.status == m.FAILED or cause == m.BROKEN:
+        return "Failed"
+    if e.status == m.UNAVAILABLE:
+        return "Not installed"
+    return "Incomplete"
+
+
+def _guess(e: m.EngineResult) -> str:
+    """Reports saved before 0.3.0 hold only a sentence."""
+    text = " ".join([e.note] + e.errors)
+    for start, cause in (("installed, but", m.BROKEN), ("time budget", m.TIMEOUT), ("did not finish within", m.TIMEOUT),
+                         ("engines are turned off", m.DISABLED), ("needs online lookups", m.DISABLED),
+                         ("found no ", m.NOTHING_TO_READ)):
+        if start in text:
+            return cause
+    return ""
+
+
+def tally(tree) -> Dict[str, int]:
+    """Every file found is counted in exactly one of: read, partly, unopened, unreadable."""
+    lost = set(tree.unreadable)
+    out = {"found": 0, "read": 0, "partly": 0, "unopened": 0, "unreadable": 0, "skipped_folders": len(tree.skipped_dirs)}
+    for entry in tree.files:
+        kind = "unreadable" if entry.rel in lost else "unopened" if entry.binary or _PACKED.search(entry.name) \
+            else "partly" if entry.truncated else "read"
+        out[kind] += 1
+    out["unreadable"] += len(lost - {entry.rel for entry in tree.files})
+    out["found"] = out["read"] + out["partly"] + out["unopened"] + out["unreadable"]
+    return out
+
+
+_VERSION = re.compile(r"(?m)^version\s*[:=]\s*[\"']?([\w.+-]{1,40})")
+
+
+def stated_version(tree) -> str:
+    """The version the project gives itself. A claim, shown as such and never used for a verdict."""
+    for name in (".claude-plugin/plugin.json", "package.json", "pyproject.toml", "Cargo.toml", "SKILL.md"):
+        entry = tree.root_entry(name)
+        if entry is None:
+            continue
+        text = tree.text(entry)[:200_000]
+        if name.endswith(".json"):
+            try:
+                value = json.loads(text)
+            except (ValueError, RecursionError):
+                continue
+            found = value.get("version") if isinstance(value, dict) else None
+            if isinstance(found, str) and re.fullmatch(r"[\w.+-]{1,40}", found):
+                return found
+            continue
+        if name == "SKILL.md":
+            text = text[:max(0, text.find("\n---", 3))] if text.startswith("---") else ""
+        match = _VERSION.search(text)
+        if match:
+            return match.group(1)
+    return ""
 
 
 def unsupported(tree) -> Dict[str, int]:

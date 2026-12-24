@@ -43,14 +43,31 @@ def engines() -> List[Engine]:
 
 def review(target: str, store: Store, options: Optional[Options] = None,
            progress: Optional[Progress] = None, use_cache: bool = True, place: str = "") -> m.Assessment:
-    options = options or Options()
+    """Reviews a folder or a file. An archive is opened only by `review_archive`."""
+    return _review(target, store, options or Options(), progress, use_cache, place)
+
+
+def review_archive(path: str, store: Store, options: Optional[Options] = None,
+                   progress: Optional[Progress] = None, use_cache: bool = True) -> m.Assessment:
+    """Unpacks into a private folder, reads it there and deletes it. Raises archive.ArchiveError."""
+    from .archive import unpacked
+    with unpacked(path) as content:
+        return _review(content.folder, store, options or Options(), progress, use_cache, "", path, content)
+
+
+def _review(target: str, store: Store, options: Options, progress: Optional[Progress], use_cache: bool,
+            place: str, archive: str = "", content: Any = None) -> m.Assessment:
     start = time.monotonic()
     tree = Tree(target, start + options.budget, place)
+    if archive:
+        from .archive import apply
+        tree.shown = os.path.realpath(archive)
+        apply(tree, content)
     active = engines()
     key = cache_key(tree.fingerprint, active, options) if tree.cacheable else ""
     if key and use_cache:
         hit = store.lookup(key)
-        if hit and hit.artifact.path == _shown(tree.root):
+        if hit and hit.artifact.path == _shown(tree.shown or tree.root):
             hit.duration_ms = int((time.monotonic() - start) * 1000)
             hit.mode = options.mode
             try:

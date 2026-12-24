@@ -40,7 +40,8 @@ code themselves.
 - **Dependency folders made on your computer.** `node_modules` and virtual environments are skipped when
   the Git index does not list them. Without a Git record the verdict is INCONCLUSIVE. An archive that
   fakes a Git index can mislead this, and leads only to a low finding.
-- **Packed files.** Archives, wheels and `.tgz` packages are not opened. GhostScan asks instead.
+- **Packed files inside a project.** They are listed as not opened, and an automatic review asks instead. An archive is
+  opened only when you name it yourself, and archives inside it stay closed.
 - **Changes between the review and the install.** A program that is already running could swap files
   in that moment.
 - **Known vulnerabilities in packages.** GhostScan has no list of its own. That needs OSV-Scanner, with
@@ -70,6 +71,9 @@ Every inspected byte is hostile.
 | Leak secrets through a report | Evidence is redacted and cut before it is stored or shown. Reports are readable only by you |
 | Look like an improvement in an update | A finding counts as resolved only if the same check ran again and read that file. A folder with another repository address is never compared, even with the same name |
 | Pass off a demo as a real result | Demos use their own temporary storage, every result is labeled DEMO, and nothing reaches the history |
+| Escape from an archive, or fill the disk | Entries are written by GhostScan itself into a new private folder. Absolute paths, `..`, drive letters, links, devices and duplicate names are refused. Size and count are measured while unpacking (500 MB, 20,000 entries), whatever the archive claims. Anything refused or cut off prevents a clean verdict |
+| Accept its own findings | Decisions are read only from GhostScan's data folder. Each is tied to one finding in one project and to the content of the file, and only a typed command can add one. The verdict and the questions before an install ignore them |
+| Reach a reader through an exported file | Markdown is escaped, JSON and SARIF are data. Quoted content, folder paths and tool messages are left out. Existing files are never replaced |
 | Break the hook | Errors turn into a visible "not reviewed" and a question, never a silent pass |
 
 If Python itself is missing or the hook times out, Claude Code continues and shows a hook error.

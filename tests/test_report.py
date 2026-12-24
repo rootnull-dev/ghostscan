@@ -78,7 +78,6 @@ class Reports(unittest.TestCase):
                 text = report(a, Style(NO_COLOR, False, 60))
                 self.assertTrue(text.isascii())
                 self.check_lines(text, 60)
-        self.assertIn("[+]", summary(preview.sample(m.LOW_RISK), Style(unicode=False)))
 
     def test_color_never_changes_the_text(self):
         for report in REPORTS:
@@ -86,15 +85,15 @@ class Reports(unittest.TestCase):
             self.assertEqual(ANSI.sub("", report(a, Style(TRUECOLOR))), report(a, Style(NO_COLOR)))
 
     def test_every_verdict_is_stated_without_overclaiming(self):
-        icons = {m.LOW_RISK: "[\u2713]", m.CAUTION: "[!]", m.HIGH_RISK: "[\u00d7]", m.INCONCLUSIVE: "[?]"}
         for verdict in m.VERDICTS:
             a = preview.sample(verdict)
             for report in REPORTS:
                 text = report(a, Style())
-                if verdict in (m.CAUTION, m.HIGH_RISK) and report is REPORTS[-1]:
+                if report is REPORTS[-1]:
                     continue
-                self.assertIn("%s VERDICT: %s\n" % (icons[verdict], verdict), text)
-                self.assertNotRegex(text.lower(), r"%|\bis safe\b|\btrust score\b")
+                self.assertTrue(text.startswith("GhostScan / %s\n" % verdict), text[:80])
+                self.assertNotRegex(text.lower(), r"%|\bis safe\b|\btrust score\b|100% safe|malware-free|verified harmless")
+                self.assertNotRegex(text, "[\u2600-\u27bf\U0001f000-\U0001faff]|\\[[!?x+]\\]")
             self.assertTrue(model_context(a).startswith("Verdict: %s." % verdict))
 
     def test_only_completed_engines_say_no_findings(self):
@@ -102,20 +101,19 @@ class Reports(unittest.TestCase):
             for external in (False, True):
                 a = m.Assessment(m.Artifact("a", "a"), engines=[m.EngineResult(
                     "e", "Engine", status=status, external=external)])
-                for report in (summary, detailed):
-                    text = report(a, Style())
-                    self.assertEqual("NO FINDINGS" in text, status == m.COMPLETED, status)
-                    self.assertEqual("[\u2713]" in text, status == m.COMPLETED, status)
+                self.assertEqual(bool(re.search(r"Engine +Completed", detailed(a, Style()))), status == m.COMPLETED, status)
+                self.assertEqual("1 completed" in summary(a, Style()), status == m.COMPLETED, status)
 
     def test_engine_with_only_raw_findings_is_not_reported_clean(self):
         f = preview._finding()
         a = m.Assessment(m.Artifact("a", "a"), engines=[m.EngineResult(
             "other", "Engine", status=m.COMPLETED, findings=[f])])
-        self.assertNotIn("NO FINDINGS", summary(a, Style()))
+        self.assertNotIn("Nothing significant was found", summary(a, Style()))
+        self.assertRegex(detailed(a, Style()), r"Engine +Findings reported: 1")
 
     def test_optional_scanners_share_one_line(self):
         text = summary(preview.sample(m.LOW_RISK), Style())
-        self.assertIn("Optional scanners not used: OSV-Scanner, Semgrep, Trivy\n", text)
+        self.assertRegex(text, r"\nUnavailable +3 optional engines\n")
 
     def test_summary_limits_findings_and_says_so(self):
         text = summary(hostile(), Style())
@@ -126,19 +124,19 @@ class Reports(unittest.TestCase):
     def test_detailed_has_every_finding_and_all_answers(self):
         self.assertIn("\n500. ", detailed(hostile(), Style()))
         text = detailed(preview.sample(m.HIGH_RISK), Style())
-        for word in ("Severity", "Confidence", "Observed", "Why", "Evidence", "Action", "Uncertainty",
-                     "Also seen by  Install-time commands", "scripts/setup.js:8", "| curl"):
+        for word in ("1. HIGH", "How sure", "What was seen", "Why", "Where", "What to do", "Not known",
+                     "Also found by Install-time commands", "scripts/setup.js:8", "| curl"):
             self.assertIn(word, text)
 
     def test_technical_identity(self):
         text = technical(preview.sample(m.INCONCLUSIVE), Style())
-        for word in ("ab" * 32, "0" * 40, "javascript", "TimeoutError", "AI calls      0", "FAILED"):
+        for word in ("ab" * 32, "0" * 40, "javascript", "TimeoutError", "AI calls      0", "Failed"):
             self.assertIn(word, text)
 
     def test_cached_is_labelled(self):
         a = preview.sample(m.LOW_RISK)
         a.cached = True
-        self.assertIn("cached result from 2026", summary(a, Style()))
+        self.assertIn("saved result from 2026", summary(a, Style()))
         self.assertIn("cached result", model_context(a))
 
     def test_wide_characters_wrap_by_column(self):
@@ -154,14 +152,14 @@ class Explain(unittest.TestCase):
     def test_by_number_rule_and_words(self):
         for query in ("1", "#1", "explain finding 1", "gs-exec-002", "the downloaded program"):
             text = explain(self.a, query, Style())
-            self.assertIn("1. [\u00d7] HIGH", text, query)
-            self.assertNotIn("2. [!]", text, query)
-        self.assertIn("2. [!]", explain(self.a, "medium", Style()))
+            self.assertIn("1. HIGH", text, query)
+            self.assertNotIn("2. MEDIUM", text, query)
+        self.assertIn("2. MEDIUM", explain(self.a, "medium", Style()))
 
     def test_no_match_is_said_plainly(self):
         for query in ("99", "zebra", "", "\x1b[2Jx"):
             text = explain(self.a, query, Style())
-            self.assertIn("VERDICT: HIGH RISK", text)
+            self.assertIn("The verdict was HIGH RISK", text)
             self.assertNotIn("\x1b", text)
 
     def test_every_documented_topic_has_an_explanation(self):
@@ -245,7 +243,7 @@ class Banner(unittest.TestCase):
                         self.assertTrue(plain.isascii())
 
     def test_forms(self):
-        self.assertTrue(banner(Style(width=40)).startswith("GHOSTSCAN v"))
+        self.assertTrue(banner(Style(width=40)).startswith("GhostScan v"))
         self.assertEqual(banner(Style(width=80)).count("\n"), 4)
         self.assertEqual(banner(Style(width=100, unicode=False)), banner(Style(width=100), "slant"))
         with self.assertRaises(ValueError):

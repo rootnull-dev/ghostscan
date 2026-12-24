@@ -17,6 +17,10 @@ plugin/                     what users install
     checks/                 built-in engines (standard library only)
     adapters/               optional third-party scanners the user already installed
     policy.py               merging and verdicts, fully deterministic
+    archive.py              a packed file, unpacked into a private folder with limits, then deleted
+    collection.py           many projects in one folder, reviewed one by one
+    decisions.py            findings the user accepted. Never read by policy.py
+    export.py               shareable JSON, Markdown and SARIF 2.1.0
     coverage.py             what was checked and what that leaves open, from the engine results
     capabilities.py         Ghost Permissions: possible access, worked out after the verdict
     compare.py              Ghost Diff: two saved reviews of the same folder or repository
@@ -45,12 +49,14 @@ Data flows one way: `Tree -> Engine.run -> Finding -> policy.conclude -> Assessm
 7. Verdict, coverage, access and action are four separate facts. `policy.conclude` decides the verdict before
    `capabilities.summarize` runs, and only `guard.py` sets `Assessment.taken`, from the decision it returned.
 8. Numbers in reports are counted from engine results. No percentages, and nothing unfinished counts as done.
+9. An accepted finding changes how a report reads, never what it contains, the verdict, or what GhostGuard asks.
 
 ## Access states
 
 UNEXPECTED: a critical or high finding shows it. REVIEW REQUIRED: a finding or a line of code points to it and the
 project does not declare it. EXPECTED: declared in a setting made for that. UNKNOWN: looked, no sign. NOT ASSESSED: the
-check did not finish. `_TOPICS` in `capabilities.py` maps finding topics to kinds of access.
+check did not finish. `Capability.kind` says what a state rests on: a declaration, a settings file or a line that mentions
+it. `GROUPS` lists the eight kinds shown, and `_TOPICS` in `capabilities.py` maps finding topics to kinds of access.
 
 ## Severity
 

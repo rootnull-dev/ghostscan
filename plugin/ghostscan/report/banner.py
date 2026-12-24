@@ -55,7 +55,7 @@ VARIANTS = {"slant": (_SLANT, "o"), "block": (_BLOCK, "\u25cf"), "line": (_LINE,
 
 def wordmark(style: Style) -> str:
     """The name as plain text, for a report heading."""
-    return style.paint("GHOST", "ghost", True) + style.paint("SCAN", "scan", True)
+    return style.paint("Ghost", "ghost", True) + style.paint("Scan", "scan", True)
 
 
 def banner(style: Style, variant: Optional[str] = None) -> str:

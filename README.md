@@ -4,8 +4,10 @@
 
 # GhostScan
 
-**GhostScan reads a GitHub repo or AI skill on your own computer before your AI installs it, and tells you in plain
-English what it found.** It runs none of it. Free and open source.
+**See what others miss.** GhostScan reads a GitHub repo or AI skill on your own computer before your AI installs it, and
+tells you in plain English what it found. It runs none of it. Free and open source.
+
+Know what you are installing before you install it.
 
 [![tests](https://github.com/rootnull-dev/ghostscan/actions/workflows/test.yml/badge.svg)](https://github.com/rootnull-dev/ghostscan/actions/workflows/test.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-B6FF50)](LICENSE)
@@ -76,7 +78,7 @@ and people confirmed 76 malicious payloads by hand.
   <br><sub>Real output. Run it yourself from this folder: <code>python3 examples/demo.py super-seo-skill</code></sub>
 </p>
 
-Every report gives one of four verdicts:
+Every report starts with one of four verdicts and ends with what to do next:
 
 | Verdict | What it means |
 | --- | --- |
@@ -92,43 +94,60 @@ notification only, or no action taken.
 Want to see all four without risking anything? `/ghostscan:demo` reviews made-up folders and keeps them out of
 your history.
 
-## Ghost Permissions
+<a id="permissions"></a>
+## <img src="./assets/icons/permissions.svg" width="32" height="32" alt=""> Ghost Permissions
 
-**What could this software reach?** Eight kinds of access, each marked expected, review required, unexpected,
-unknown or not assessed. "Expected" needs an open declaration by the project, such as a skill's tool list, and
-nothing serious against it.
+**What could this software reach?** Eight everyday kinds: files and folders, internet access, external services, system
+changes, background activity, account-related access, installation permissions and AI assistant permissions. Each one
+says why it matters and what the answer is based on: something the project declares, a settings file, or a line that
+mentions it.
 
 <p align="center">
-  <img src="./assets/readme/permissions.svg" width="647" alt="The permission review of super-seo-skill. Project files are expected. External network, file modification and software installation need review, each with the file and line it is based on. Environment variables, sensitive information, elevated privileges and background activity are unknown.">
+  <img src="./assets/readme/permissions.svg" width="647" alt="The permission review of super-seo-skill. Files and folders, internet access and installation permissions need review, and AI assistant permissions are unexpected. Each has the file and line it is based on. External services, system changes, background activity and account-related access show no sign in the files.">
 </p>
 
 This is read from the files. GhostScan doesn't run the software, so it can't tell you what it really does, and
 "unknown" is not an all-clear. The normal report shows only the access that deserves a look. For the full list, type
 `/ghostscan:report permissions`.
 
-## Ghost Coverage
+<a id="coverage"></a>
+## <img src="./assets/icons/coverage.svg" width="32" height="32" alt=""> Ghost Coverage
 
 **How much was checked?** A quiet report means little if half the checks didn't run. GhostScan counts the ones
 that apply to the folder and finished, and says in plain words what was left open.
 
 <p align="center">
-  <img src="./assets/readme/coverage.svg" width="647" alt="The coverage page of a made-up folder. Five of five built-in checks completed and two were not needed. Two optional scanners are not available and two are not needed. Coverage is partial, because known vulnerabilities in packages were not looked up.">
+  <img src="./assets/readme/coverage.svg" width="647" alt="The coverage page of a made-up folder. Five of five built-in checks completed and two were not needed. All three files were read in full. Two optional scanners are switched off and two are not needed. Coverage is partial, because known vulnerabilities in packages were not looked up.">
 </p>
 
 A missing optional scanner counts as a gap only if the folder has something for it to check. Type
 `/ghostscan:report coverage`.
 
-## Ghost Diff
+<a id="changes"></a>
+## <img src="./assets/icons/updates.svg" width="32" height="32" alt=""> Ghost Diff
 
 **What changed in the update?** Review a folder again after it changed, and GhostScan compares it with the review
 before: files, packages, findings, access and checks.
 
 <p align="center">
-  <img src="./assets/readme/diff.svg" width="647" alt="The comparison of two versions of a made-up project. One file and one package were added and package.json changed. There is one new high finding, a script that is downloaded and run immediately. The verdict went from LOW OBSERVED RISK to HIGH RISK.">
+  <img src="./assets/readme/diff.svg" width="647" alt="The comparison of two versions of a made-up project. One file and one package were added and package.json changed. There are two new findings, one of them a script that is downloaded and run immediately. The verdict went from LOW OBSERVED RISK to HIGH RISK.">
 </p>
 
 If a check didn't run again, its old finding is listed as "not checked again", never as resolved. Changes that come
 from a GhostScan or scanner update are listed separately from changes in the project. Type `/ghostscan:diff`.
+
+## Many at once, your decisions, and sharing
+
+- **A folder full of skills.** `/ghostscan:collection folder` reviews each one by itself and lists the worst first.
+  There is no verdict for the whole folder, because one bad skill is enough. `/ghostscan:installed` lists the skills
+  you already have, and reviews the ones you name.
+- **A packed skill.** `/ghostscan file.zip` unpacks it into a private folder with strict limits, reads it and deletes
+  the copy. It also opens `.skill`, `.mcpb`, `.dxt`, `.vsix`, `.whl` and tar files.
+- **A finding you have looked into.** `/ghostscan:decisions accept 1 I read the script` marks it as accepted, with your
+  reason. The evidence and the verdict stay as they are. It counts as open again after 90 days or when the file changes.
+  Reviewed projects can't do this for you.
+- **A report for someone else.** `/ghostscan:export markdown` (or `json`, or `sarif` for code-scanning tools) writes
+  a file without folder paths or quoted file content. Nothing is uploaded.
 
 ## What it checks
 
@@ -146,8 +165,10 @@ If you already have [OSV-Scanner](https://github.com/google/osv-scanner),
 [GuardDog](https://github.com/DataDog/guarddog),
 [Skill Scanner](https://github.com/cisco-ai-defense/skill-scanner) or
 [ModelScan](https://github.com/protectai/modelscan), GhostScan uses them too when they fit the
-folder. It never installs them, and a missing scanner is shown as not used, never as passed. Known
+folder. It never installs them, and a missing scanner is shown as "Not installed", never as passed. Known
 vulnerabilities in packages are looked up only through OSV-Scanner.
+
+[How GhostScan compares with other scanners](docs/comparison.md), including when another one is the better choice.
 
 ## Using another AI
 
@@ -168,7 +189,8 @@ python3 ghostscan/plugin/scripts/ghostscan.py scan SKILL
 If you're happy with the report, give your AI **the folder you checked, not the link**. What's behind
 a link can change after you looked.
 
-## Privacy and limits
+<a id="privacy-and-limits"></a>
+## <img src="./assets/icons/privacy.svg" width="32" height="32" alt=""> Privacy and limits
 
 A clean report means GhostScan found nothing it recognizes. **It is not a promise that a skill is
 safe.** It reads files without running them, and it can't see packages that an installer downloads
@@ -182,7 +204,7 @@ anything for you. The [threat model](THREAT_MODEL.md) lists every known limit.
 - One optional setting, off by default, lets OSV-Scanner send package **names and versions** to osv.dev.
 - Reports are kept in the plugin's own data folder, readable only by you, with known kinds of passwords and keys
   removed. For comparisons it also keeps file names, short fingerprints and package names, but no file
-  content. `/ghostscan:history clear` deletes all of it.
+  content. `/ghostscan:history clear` deletes all of it. [Everything it keeps](PRIVACY.md).
 - Claude receives a short summary: verdict, finding titles and file names. Quoted file content is
   shown to you, never to Claude.
 
@@ -199,6 +221,10 @@ anything for you. The [threat model](THREAT_MODEL.md) lists every known limit.
 | "What can it access?" | `/ghostscan:report permissions` |
 | "What was not checked?" | `/ghostscan:report coverage` |
 | "What changed since last time?" | `/ghostscan:diff` or `/ghostscan:diff folder-name` |
+| "Check every skill in this folder" | `/ghostscan:collection folder-name` |
+| | `/ghostscan:installed` lists or reviews the skills you have |
+| | `/ghostscan:decisions` shows, adds and undoes findings you accepted |
+| | `/ghostscan:export markdown`, `json` or `sarif` saves the last report |
 | "How was this worked out?" | `/ghostscan:report technical` |
 | | `/ghostscan:doctor` tests GhostScan itself |
 | | `/ghostscan:demo` shows made-up examples |
@@ -240,7 +266,19 @@ The numbers at the top come from [taste-skill](https://github.com/Leonxlnx/taste
 262 characters long, and the 17 `SKILL.md` files hold 40,000. Token counts assume 4 characters per
 token, so they are estimates. The project was picked for its size. It has no connection to GhostScan.
 
-Measured on an Apple silicon Mac with Python 3.9, built-in checks, small synthetic files
+Version 0.3.0 was measured on Linux (x86_64, Python 3.13), where it is as fast as 0.2.0 on the same computer. That same
+project of 3,822 files took 3.7 seconds there, and Claude's note was 263 characters:
+
+| Files | First scan | Repeated scan |
+| ---: | ---: | ---: |
+| 10 | 0.15 s | 0.15 s |
+| 1,000 | 0.28 s | 0.18 s |
+| 10,000 | 1.47 s | 0.44 s |
+| 100 small skills with `collection` | 0.47 s | 0.29 s |
+
+Peak memory was 68 MB, and an ordinary shell command took 15 ms longer per hook call.
+
+The Mac numbers here and at the top are from version 0.2.0: an Apple silicon Mac with Python 3.9, built-in checks, small synthetic files
 (`python3 scripts/benchmark.py`):
 
 | Files | First scan | Repeated scan |
@@ -291,7 +329,7 @@ Uninstalling also deletes saved reports. If you ran GhostScan directly in a term
 | `/ghostscan` is unknown | Start a new session, then run `claude plugin list` |
 | "python3: command not found" or a hook error | Install Python 3.9 or newer. On a Mac: `xcode-select --install` |
 | INCONCLUSIVE | `/ghostscan:report coverage` shows which check did not finish |
-| A false alarm | `/ghostscan:report detailed` shows the evidence. Please open an issue |
+| A false alarm | `/ghostscan:report detailed` shows the evidence. `/ghostscan:decisions accept 1 reason` marks it. Please open an issue too |
 
 </details>
 
@@ -301,6 +339,8 @@ Found a false alarm, or something GhostScan should have noticed? Please
 [open an issue](https://github.com/rootnull-dev/ghostscan/issues). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to
 run the tests and add a rule. Report security problems [privately](SECURITY.md).
 
+[Questions and answers](docs/faq.md) · [How a verdict is reached](docs/methodology.md) ·
+[Which systems and assistants](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Privacy](PRIVACY.md) ·
 [Threat model](THREAT_MODEL.md) · [Architecture](ARCHITECTURE.md) ·
 [Integration decisions](docs/integrations.md) · [Claude Code behavior](docs/claude-code.md) ·
 [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [How releases are made](docs/releasing.md)

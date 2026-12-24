@@ -10,7 +10,7 @@ import tempfile
 from typing import Dict, List, Mapping, Tuple
 
 from . import __version__, model as m
-from .cache import Store
+from .cache import KEEP_REPORTS, Store
 from .service import Settings, engines
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -102,6 +102,15 @@ def examine(store: Store, settings: Settings, env: Mapping[str, str]) -> Tuple[L
     there = [name for name, found in optional if found]
     checks.append(("info", "Optional engines", "%d of %d available%s. Missing ones are not a fault" % (
         len(there), len(optional), " (%s)" % ", ".join(there) if there else "")))
+    missing = ["%s (%s)" % (e.name, e.capability[:1].lower() + e.capability[1:]) for e in active if e.external and e.name not in there]
+    if missing:
+        checks.append(("info", "Not available without them", ", ".join(missing)))
+    checks.append(("info", "Privacy", ("package names and versions may be sent to osv.dev, because you turned online lookups on"
+                                       if settings.online and "OSV-Scanner" in there else "nothing leaves this computer from GhostScan")
+                   + {"local": ". Claude gets no results", "smart": ". Claude gets a short summary",
+                      "explain": ". Claude gets a short summary and may explain it"}[settings.mode]))
+    if os.name == "nt":
+        checks.append(("info", "Windows", "on trial, so do not rely on automatic reviews here yet"))
 
     if settings.problems:
         bad("Settings", "not understood: %s. The default is used instead" % ", ".join(settings.problems),
@@ -109,7 +118,7 @@ def examine(store: Store, settings: Settings, env: Mapping[str, str]) -> Tuple[L
     else:
         checks.append(("ok", "Settings", "response %s, mode %s" % (settings.response, settings.mode)))
     if store.writable():
-        checks.append(("ok", "Local storage", "%d saved reviews" % len(store.history(50))))
+        checks.append(("ok", "Local storage", "%d saved reviews" % len(store.history(KEEP_REPORTS))))
     else:
         bad("Local storage", "the data folder cannot be written", "Check the permissions of the data folder shown "
             "by /ghostscan:status. Reviews still work, but nothing is remembered.", "warn")

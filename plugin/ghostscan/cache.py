@@ -15,7 +15,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from . import __version__, model as m
 
-KEEP_REPORTS = 50
+KEEP_REPORTS = 150
 WEEK = 7 * 86400
 DAY = 86400
 
